@@ -109,7 +109,11 @@ export default function Board() {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {data.appointments.map((a) => (
-                <tr key={a.id} className="hover:bg-slate-50">
+                <tr
+                  key={a.id}
+                  onClick={() => window.location.href = `/appointments/${a.id}`}
+                   className="hover:bg-sky-50 cursor-pointer"
+                >
                   <td className="px-4 py-2 whitespace-nowrap">
                     {new Date(a.appointment_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </td>
