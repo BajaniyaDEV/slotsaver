@@ -24,7 +24,9 @@ SlotSaver helps clinic front-desk staff see which of tomorrow's appointments are
 
 ## Workflow diagram
 
-_Full system diagram (user → frontend → API → database / ML model / LLM agent → tools → staff approval, plus the training flow) goes in `docs/workflow.png`. Owner: Dev._
+![SlotSaver workflow diagram](docs/workflow.svg)
+
+The diagram marks the LLM step, the tools and the staff approval step.
 
 ## How to run
 
@@ -59,6 +61,18 @@ Choose a database in `.env`:
 
 ### 3. Load demo data and start the API
 
+**Option A – real model scores** (needs the Kaggle dataset):
+
+```bash
+python data/download.py      # uses a Kaggle token, or follow the manual steps it prints
+python -m ml.train
+python -m backend.app.seed
+python -m ml.score
+uvicorn backend.app.main:app --reload
+```
+
+**Option B – quick start, no dataset** (placeholder scores):
+
 ```bash
 python -m backend.app.seed --demo-scores
 uvicorn backend.app.main:app --reload
@@ -66,7 +80,7 @@ uvicorn backend.app.main:app --reload
 
 The API runs at http://localhost:8000. Interactive docs: http://localhost:8000/docs. Health check: http://localhost:8000/health.
 
-`--demo-scores` adds **placeholder** random risk scores (model version `placeholder-v0`) so the UI can be built before the real model is connected. Run without it to load unscored data.
+`/health` shows `"model": "loaded"` when the trained model exists, and Option B uses random placeholder scores (`model_version` `placeholder-v0`).
 
 ### 4. Start the frontend (second terminal)
 
@@ -179,7 +193,7 @@ _To be completed by Pratik and Jatin:_ LLM and provider, list of prompt files, t
 
 ## Known limits and next steps
 
-- Risk scores in the current build are placeholders until the trained model is served.
+- The trained model file is not stored in Git; run `python -m ml.train` after downloading the dataset.
 - **Risk:** the model may flag disadvantaged patients more often. **Mitigation:** the score only triggers extra support, there is no overbooking feature, staff approve every action, and we report results by patient group.
 
 ## Credits
