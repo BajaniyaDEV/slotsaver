@@ -6,13 +6,20 @@ pydantic>=2.7
 python-dotenv>=1.0
 psycopg[binary]>=3.2
 
+# Jatin: Slack alerts, scheduler, RAG (TF-IDF + FAISS when available)
+requests>=2.32
+apscheduler>=3.10
+numpy>=1.26
+scikit-learn>=1.5
+faiss-cpu>=1.8.0
+
 # Testing and linting
 pytest>=8.0
 httpx>=0.27
 ruff>=0.6
 
 # ML (Amal adds versions as the model is built)
-# pandas, scikit-learn, xgboost, shap, joblib
+# pandas, xgboost, shap, joblib
 
-# LLM, agent and RAG (Pratik and Jatin add as they build)
-# anthropic or openai, sentence-transformers, pgvector, apscheduler, requests
+# LLM / agent (Pratik adds as they build)
+# anthropic or openai, langchain or similar

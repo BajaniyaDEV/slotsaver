@@ -5,9 +5,17 @@ No PostgreSQL, API keys or network are needed, so these run the same in CI and o
 
 import os
 from datetime import date, datetime, time, timedelta
+from pathlib import Path
 
-os.environ.setdefault("DATABASE_URL", "sqlite://")  # before the app is imported
+# Set env before the app is imported.
+os.environ.setdefault("DATABASE_URL", "sqlite://")
 os.environ.setdefault("LOG_DIR", "logs")
+os.environ["ALERT_SCHEDULE_HOUR"] = "-1"  # no background cron in tests
+os.environ["SLACK_WEBHOOK_URL"] = "https://hooks.slack.com/services/XXX/YYY/ZZZ"
+
+_REPO = Path(__file__).resolve().parents[1]
+os.environ["POLICIES_DIR"] = str(_REPO / "data" / "policies")
+os.environ["RAG_INDEX_DIR"] = str(_REPO / "data" / "rag_index_test")
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -17,7 +25,8 @@ from sqlalchemy.pool import StaticPool  # noqa: E402
 
 from backend.app.database import Base, get_db  # noqa: E402
 from backend.app.main import app  # noqa: E402
-from backend.app.models import Appointment, Patient, Prediction  # noqa: E402
+from backend.app.models import Appointment, Patient, Prediction, WaitlistEntry  # noqa: E402
+from backend.app.services import rag as rag_service  # noqa: E402
 
 TOMORROW = date.today() + timedelta(days=1)
 
@@ -34,6 +43,7 @@ def db_session():
     session.add_all([
         Patient(id=1, display_name="Test Patient A", age=30, gender="F", preferred_language="French"),
         Patient(id=2, display_name="Test Patient B", age=55, gender="M", preferred_language="English"),
+        Patient(id=3, display_name="Waitlist Patient C", age=40, gender="F", preferred_language="English"),
     ])
     at_9 = datetime.combine(TOMORROW, time(9, 0))
     at_14 = datetime.combine(TOMORROW, time(14, 0))
@@ -50,7 +60,17 @@ def db_session():
         Prediction(appointment_id=2, risk_score=0.65, risk_band="high",
                    top_reasons=["Missed earlier appointments"], model_version="test"),
     ])
+    session.add(
+        WaitlistEntry(
+            id=1,
+            patient_id=3,
+            visit_type="Lab review",
+            preferred_time="Afternoon",
+            status="waiting",
+        )
+    )
     session.commit()
+    rag_service.reindex(session)
     yield session
     session.close()
 

@@ -13,7 +13,8 @@ import random
 from datetime import date, datetime, time, timedelta
 
 from .database import Base, SessionLocal, engine
-from .models import Appointment, Patient, Prediction
+from .models import Appointment, Patient, Prediction, Reminder, WaitlistEntry
+from .services import rag as rag_service
 
 FIRST_NAMES = [
     "Aisha", "Ben", "Carmen", "Daniel", "Elena", "Farid", "Grace", "Hiro", "Isabel", "Jun",
@@ -38,6 +39,7 @@ REASONS = [
     "Monday appointment",
     "No reminder confirmed yet",
 ]
+PREFERRED_TIMES = ["Morning", "Afternoon", "Anytime"]
 
 
 def make_patients(rng: random.Random, n: int) -> list[Patient]:
@@ -101,6 +103,40 @@ def make_placeholder_scores(rng: random.Random, appts: list[Appointment]) -> lis
     return preds
 
 
+def make_waitlist(rng: random.Random, patients: list[Patient], n: int = 18) -> list[WaitlistEntry]:
+    entries = []
+    chosen = rng.sample(patients, k=min(n, len(patients)))
+    for i, patient in enumerate(chosen):
+        entries.append(
+            WaitlistEntry(
+                id=i + 1,
+                patient_id=patient.id,
+                visit_type=rng.choice(VISIT_TYPES),
+                preferred_time=rng.choice(PREFERRED_TIMES),
+                status="waiting",
+                notes=None,
+            )
+        )
+    return entries
+
+
+def make_sample_reminders(appts: list[Appointment], preds: list[Prediction]) -> list[Reminder]:
+    """A few empty draft shells on high-risk appointments for Pratik to fill later."""
+    high_ids = {p.appointment_id for p in preds if p.risk_band == "high"}
+    high_appts = [a for a in appts if a.id in high_ids][:5]
+    return [
+        Reminder(
+            id=i + 1,
+            appointment_id=appt.id,
+            channel="sms",
+            language="English",
+            body="",
+            status="draft",
+        )
+        for i, appt in enumerate(high_appts)
+    ]
+
+
 def seed(demo_scores: bool = False, seed_value: int = 42) -> dict:
     rng = random.Random(seed_value)
     Base.metadata.drop_all(bind=engine)
@@ -116,13 +152,26 @@ def seed(demo_scores: bool = False, seed_value: int = 42) -> dict:
     patients = make_patients(rng, 120)
     appts = make_appointments(rng, patients, per_day)
     preds = make_placeholder_scores(rng, appts) if demo_scores else []
+    waitlist = make_waitlist(rng, patients)
+    reminders = make_sample_reminders(appts, preds) if demo_scores else []
 
     with SessionLocal() as db:
         db.add_all(patients)
         db.add_all(appts)
         db.add_all(preds)
+        db.add_all(waitlist)
+        db.add_all(reminders)
         db.commit()
-    return {"patients": len(patients), "appointments": len(appts), "predictions": len(preds)}
+        policy_chunks = rag_service.reindex(db)
+
+    return {
+        "patients": len(patients),
+        "appointments": len(appts),
+        "predictions": len(preds),
+        "waitlist": len(waitlist),
+        "reminders": len(reminders),
+        "policy_chunks": policy_chunks,
+    }
 
 
 if __name__ == "__main__":
@@ -130,5 +179,8 @@ if __name__ == "__main__":
     parser.add_argument("--demo-scores", action="store_true", help="add placeholder risk scores")
     args = parser.parse_args()
     counts = seed(demo_scores=args.demo_scores)
-    print(f"Seeded {counts['patients']} patients, {counts['appointments']} appointments, "
-          f"{counts['predictions']} placeholder predictions.")
+    print(
+        f"Seeded {counts['patients']} patients, {counts['appointments']} appointments, "
+        f"{counts['predictions']} placeholder predictions, {counts['waitlist']} waitlist, "
+        f"{counts['reminders']} reminder drafts, {counts['policy_chunks']} policy chunks."
+    )
