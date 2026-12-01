@@ -15,8 +15,10 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .config import CORS_ORIGINS, LOG_DIR
-from .database import Base, engine
-from .routers import appointments, health
+from .database import Base, SessionLocal, engine
+from .routers import actions, alerts, appointments, health, rag, reminders, waitlist
+from .services import rag as rag_service
+from .services.scheduler import start_scheduler, stop_scheduler
 
 os.makedirs(LOG_DIR, exist_ok=True)
 logging.basicConfig(
@@ -31,13 +33,23 @@ logger = logging.getLogger("slotsaver")
 async def lifespan(app: FastAPI):
     # Creates any missing tables. Fine for the capstone; Alembic can replace this later.
     Base.metadata.create_all(bind=engine)
+    db = SessionLocal()
+    try:
+        n = rag_service.ensure_index(db)
+        logger.info("RAG ready (%s policy chunks)", n)
+    except Exception:  # noqa: BLE001 - API should still boot if policies are missing
+        logger.exception("RAG index setup failed; /rag/query will rebuild on demand")
+    finally:
+        db.close()
+    start_scheduler()
     yield
+    stop_scheduler()
 
 
 app = FastAPI(
     title="SlotSaver API",
     description="No-show prediction and waitlist filling for community clinics.",
-    version="0.1.0",
+    version="0.2.0",
     lifespan=lifespan,
 )
 
@@ -81,3 +93,8 @@ async def unexpected_error(request: Request, exc: Exception):
 
 app.include_router(health.router)
 app.include_router(appointments.router)
+app.include_router(waitlist.router)
+app.include_router(actions.router)
+app.include_router(reminders.router)
+app.include_router(rag.router)
+app.include_router(alerts.router)

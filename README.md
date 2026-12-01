@@ -93,6 +93,13 @@ ruff check .
 | `GET /health` | API, database and model status (503 if the database is down) |
 | `GET /appointments?date=YYYY-MM-DD&min_risk=0.4` | A day's appointments, highest risk first (defaults to tomorrow) |
 | `GET /appointments/{id}` | One appointment with patient language, lead time and risk reasons |
+| `GET /waitlist` | Open waitlist entries (optional `?status=waiting`) |
+| `GET /waitlist/suggestions?appointment_id=` | Waitlist matches for a freed slot (same visit type) |
+| `POST /actions` | Staff approve / reject (updates waitlist or reminder status) |
+| `GET /reminders`, `POST /reminders` | List or create reminder drafts (LLM text filled by the agent later) |
+| `POST /rag/query` | Policy RAG with sources and a no-match response |
+| `POST /rag/reindex` | Rebuild the policy index after editing `data/policies/` |
+| `POST /alerts/high-risk-digest` | Slack digest for tomorrow's high-risk board (dry-run if webhook is fake) |
 
 All errors return `{"error": "...", "detail": ...}` and are logged to `logs/app.log`.
 

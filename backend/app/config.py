@@ -1,10 +1,13 @@
 """App settings, read from environment variables (.env)."""
 
 import os
+from pathlib import Path
 
 from dotenv import load_dotenv
 
 load_dotenv()
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
 
 # PostgreSQL by default (see docker-compose.yml). For a quick start without Docker,
 # set DATABASE_URL=sqlite:///./slotsaver.db in .env.
@@ -21,3 +24,16 @@ CORS_ORIGINS = [
 ]
 
 LOG_DIR = os.getenv("LOG_DIR", "logs")
+
+# Slack: real webhook posts; missing or placeholder URL stays in dry-run (log only).
+SLACK_WEBHOOK_URL = os.getenv("SLACK_WEBHOOK_URL", "").strip()
+SLACK_PLACEHOLDER = "https://hooks.slack.com/services/XXX/YYY/ZZZ"
+HIGH_RISK_THRESHOLD = float(os.getenv("HIGH_RISK_THRESHOLD", "0.4"))
+
+# Scheduler: hour (0-23) local time for the daily high-risk digest. 0 disables auto-run.
+ALERT_SCHEDULE_HOUR = int(os.getenv("ALERT_SCHEDULE_HOUR", "7"))
+
+# RAG: clinic policy markdown files and the on-disk FAISS index.
+POLICIES_DIR = Path(os.getenv("POLICIES_DIR", str(REPO_ROOT / "data" / "policies")))
+RAG_INDEX_DIR = Path(os.getenv("RAG_INDEX_DIR", str(REPO_ROOT / "data" / "rag_index")))
+RAG_TOP_K = int(os.getenv("RAG_TOP_K", "3"))
