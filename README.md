@@ -118,15 +118,60 @@ docs/            Workflow diagram and screenshots
 
 ## Data
 
-_To be completed by Amal:_ Kaggle "Medical Appointment No Shows" (public, about 110,000 rows) for training; synthetic patients, waitlist and policy documents for the app. No real personal data. Cleaning steps in two or three lines.
+**Training:** Kaggle ["Medical Appointment No Shows"](https://www.kaggle.com/datasets/joniarroba/noshowappointments), public, 110,527 appointments at clinics in Vitória, Brazil, from 29 April to 8 June 2016, with a 20% no-show rate. Put the CSV in `data/raw/` (`python data/download.py` fetches it if you have a Kaggle token, or tells you where to get it).
+
+**App:** synthetic patients, appointments and waitlist from `backend/app/seed.py`, plus the policy documents in `data/policies/`. No real personal data anywhere.
+
+**Cleaning** (`ml/features.py`): we dropped 11 rows: one with age −1, five with age 115 (probably a placeholder value), and five booked *after* the appointment day, parsed both dates as UTC, and turned `No-show` into 0/1. History features (earlier appointments and earlier no-shows) only count *earlier days*, so an appointment never sees its own outcome or the outcome of another visit on the same day.
+
+**Not used as model inputs:** gender, `Scholarship` (welfare enrolment) and neighbourhood. We report results by group for these instead (see Evaluation). Alcoholism and handicap aren't in the app and are sensitive. `SMS_received` was left out because in this dataset SMS were only sent for appointments booked days ahead, so it mostly repeats lead time.
 
 ## Evaluation
 
-_To be completed:_ model results table (baseline vs. XGBoost, train vs. test), chosen threshold and why, confusion matrix and error analysis; agent test results (18 questions: answer accuracy, tool-choice accuracy, two worst failures and fixes).
+### No-show model
+
+We split by appointment date, not randomly: train on 29 Apr – 25 May (75,275 rows), validation on 30 May – 2 Jun (17,566), and test on 3–8 Jun (17,675). The test days were scored once, after the model and threshold were fixed. Full report: [`ml/reports/evaluation.md`](ml/reports/evaluation.md).
+
+| Model | Split | ROC AUC | PR AUC | Precision | Recall | Flagged | Lift |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Logistic regression (baseline) | train | 0.721 | 0.357 | 0.37 | 0.32 | 18% | 1.75× |
+| Logistic regression (baseline) | test | 0.721 | 0.328 | 0.32 | 0.39 | 23% | 1.73× |
+| **XGBoost** | train | 0.744 | 0.400 | 0.42 | 0.34 | 17% | 1.98× |
+| **XGBoost** | test | **0.734** | **0.340** | **0.35** | **0.41** | 22% | **1.88×** |
+
+Lift means how much more often a flagged appointment turns out to be a no-show than an average one (18.5% on test). XGBoost beats the baseline, but only a little: most of the signal is lead time, which a linear model already picks up. The small gap between train and test means it isn't overfitting much.
+
+**Threshold: 0.35.** Maximising F1 or F2 flagged 45–65% of the day, because no-shows and attenders overlap a lot in this data. That's useless to a front desk. Instead we assumed staff can follow up on about one appointment in four, and picked the lowest threshold that flags at most 25% of validation appointments. On test this flags 22% of appointments and catches 41% of no-shows. Bands in the app: **high** ≥ 0.35, **medium** ≥ 0.20 (the average no-show rate), otherwise **low**.
+
+![Confusion matrix](ml/reports/confusion_matrix.png)
+
+**Error analysis.** Missed no-shows (1,929) are mostly people booked a few days ahead (median 5 days) with no earlier no-shows, and older (median age 44 vs 24 for the ones we caught). The model has very little to go on for them. False alarms (2,513) look almost exactly like the true positives: young, booked about three weeks ahead. The data has nothing else that separates the two (no distance, transport or reason for visit), so a reminder is a cheap way to handle that uncertainty.
+
+**By group (test).** Gender is close: women flagged 22.1%, recall 0.42; men flagged 21.2%, recall 0.39. Welfare (scholarship) patients are flagged more often (27% vs 21%), and they also miss more appointments (20.5% vs 18.3%). The big gap is age: 18–39-year-olds are flagged 36% of the time and patients 65+ only 4.5%, so the model catches just 8% of older patients' no-shows. Because a flag only adds support (a reminder, a call), this means older patients get *less* extra help, not worse care. But staff shouldn't read "low" as "will definitely come".
+
+### LLM agent
+
+_To be completed by Pratik:_ agent test results (18 questions: answer accuracy, tool-choice accuracy, two worst failures and fixes).
 
 ## Explainability
 
-_To be completed:_ SHAP summary and three plain-word example predictions; how the UI shows sources, the tool the agent used and why; where explanations could mislead.
+### Risk scores
+
+![SHAP summary](ml/reports/shap_summary.png)
+
+Lead time dominates: same-day bookings almost always show up, and anything booked a week or more ahead pushes risk up. Next come age (younger means higher risk) and the patient's own record of earlier no-shows. Patients with many earlier visits that they attended are pushed *down*. Weekday, diabetes and hypertension barely matter.
+
+Every score in the app comes with up to three reasons, built from that appointment's own SHAP values (`ml/predict.py`). Only factors that push risk *up* are shown, in plain words. Three test-day examples:
+
+- **Caught no-show:** age 13, booked 29 days ahead, no earlier visits. Risk 0.37 (high). Reasons: *Booked 29 days ahead, Age 13.*
+- **False alarm:** age 23, booked 22 days ahead, no earlier visits. Risk 0.44 (high). Reasons: *Booked 22 days ahead, Age 23, Tuesday appointment.* The patient came.
+- **Missed no-show:** age 53, booked 48 days ahead, no earlier visits. Risk 0.27 (medium). Reasons: *Booked 48 days ahead, Tuesday appointment.* Age pulled the score below the threshold.
+
+**Where these explanations could mislead.** A reason like "Age 23" describes the model, not the patient. It means young patients miss more often *in the training data*, and it says nothing about this person, so staff should never repeat it to the patient. The reasons are also about Brazil in 2016; lead time probably carries over to a Canadian clinic, but weekday and age effects may not. Finally, "Has diabetes" can show up as a reason even though diabetic patients miss slightly *less* on average. That comes from interactions inside the model, which is one more reason reasons should support a decision, not make it.
+
+### Agent
+
+_To be completed by Pratik and Jatin:_ how the UI shows sources, the tool the agent used and why.
 
 ## AI components
 
