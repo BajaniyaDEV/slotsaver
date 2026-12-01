@@ -7,6 +7,8 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from ml.predict import model_available
+
 from ..database import get_db
 
 router = APIRouter(tags=["health"])
@@ -22,6 +24,7 @@ def health(db: Session = Depends(get_db)):
         logger.exception("Health check: database unreachable")
         database = "unreachable"
 
-    # TODO (Amal): report "loaded" once ml/artifacts/model.joblib is served by the API.
-    body = {"status": "ok" if database == "ok" else "degraded", "database": database, "model": "not_loaded"}
+    # Scores are written by `python -m ml.score`; this says whether a trained model is there to do it.
+    model = "loaded" if model_available() else "not_loaded"
+    body = {"status": "ok" if database == "ok" else "degraded", "database": database, "model": model}
     return JSONResponse(status_code=200 if database == "ok" else 503, content=body)

@@ -1,0 +1,140 @@
+{
+  "model_version": "xgb-v1",
+  "trained_on": "2026-12-01",
+  "data": "Kaggle 'Medical Appointment No Shows' (Brazil, 2016), public",
+  "rows_after_cleaning": 110516,
+  "splits": {
+    "train": {
+      "rows": 75275,
+      "from": "2016-04-29",
+      "to": "2016-05-25",
+      "no_show_rate": 0.2096
+    },
+    "val": {
+      "rows": 17566,
+      "from": "2016-05-30",
+      "to": "2016-06-02",
+      "no_show_rate": 0.1861
+    },
+    "test": {
+      "rows": 17675,
+      "from": "2016-06-03",
+      "to": "2016-06-08",
+      "no_show_rate": 0.1849
+    }
+  },
+  "features": [
+    "age",
+    "lead_days",
+    "same_day",
+    "weekday",
+    "hypertension",
+    "diabetes",
+    "prior_appts",
+    "prior_no_shows",
+    "prior_no_show_rate"
+  ],
+  "excluded_features": {
+    "gender, scholarship, neighbourhood": "not used by the model, results reported by group instead",
+    "alcoholism, handicap": "not stored in the app, sensitive",
+    "sms_received": "mostly a proxy for lead time in this dataset"
+  },
+  "xgboost_best_iteration": 243,
+  "threshold": 0.35,
+  "threshold_rule": "lowest score that flags at most 25% of validation appointments",
+  "results": {
+    "baseline_logreg": {
+      "threshold": 0.33,
+      "train": {
+        "roc_auc": 0.7205,
+        "pr_auc": 0.3572,
+        "precision": 0.3674,
+        "recall": 0.32,
+        "f1": 0.3421,
+        "flag_rate": 0.1825,
+        "lift": 1.75
+      },
+      "val": {
+        "roc_auc": 0.7232,
+        "pr_auc": 0.3346,
+        "precision": 0.3228,
+        "recall": 0.4081,
+        "f1": 0.3605,
+        "flag_rate": 0.2352,
+        "lift": 1.73
+      }
+    },
+    "xgboost": {
+      "threshold": 0.35,
+      "train": {
+        "roc_auc": 0.7439,
+        "pr_auc": 0.4004,
+        "precision": 0.4154,
+        "recall": 0.3439,
+        "f1": 0.3762,
+        "flag_rate": 0.1735,
+        "lift": 1.98
+      },
+      "val": {
+        "roc_auc": 0.7277,
+        "pr_auc": 0.3419,
+        "precision": 0.3313,
+        "recall": 0.4417,
+        "f1": 0.3786,
+        "flag_rate": 0.2481,
+        "lift": 1.78
+      }
+    }
+  },
+  "test": {
+    "baseline_logreg": {
+      "threshold": 0.33,
+      "train": {
+        "roc_auc": 0.7205,
+        "pr_auc": 0.3572,
+        "precision": 0.3674,
+        "recall": 0.32,
+        "f1": 0.3421,
+        "flag_rate": 0.1825,
+        "lift": 1.75
+      },
+      "test": {
+        "roc_auc": 0.7214,
+        "pr_auc": 0.3279,
+        "precision": 0.3191,
+        "recall": 0.3911,
+        "f1": 0.3514,
+        "flag_rate": 0.2266,
+        "lift": 1.73
+      }
+    },
+    "xgboost": {
+      "threshold": 0.35,
+      "train": {
+        "roc_auc": 0.7439,
+        "pr_auc": 0.4004,
+        "precision": 0.4154,
+        "recall": 0.3439,
+        "f1": 0.3762,
+        "flag_rate": 0.1735,
+        "lift": 1.98
+      },
+      "test": {
+        "roc_auc": 0.7336,
+        "pr_auc": 0.3397,
+        "precision": 0.3471,
+        "recall": 0.4079,
+        "f1": 0.3751,
+        "flag_rate": 0.2173,
+        "lift": 1.88
+      }
+    }
+  },
+  "test_confusion_matrix": {
+    "tn": 11894,
+    "fp": 2513,
+    "fn": 1929,
+    "tp": 1339
+  },
+  "band_rule": "high >= 0.35 (threshold), medium >= 0.20, else low"
+}
