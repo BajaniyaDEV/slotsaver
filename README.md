@@ -114,6 +114,7 @@ ruff check .
 | `POST /rag/query` | Policy RAG with sources and a no-match response |
 | `POST /rag/reindex` | Rebuild the policy index after editing `data/policies/` |
 | `POST /alerts/high-risk-digest` | Slack digest for tomorrow's high-risk board (dry-run if webhook is fake) |
+| `GET /model` | Model card: version, threshold, test metrics (used by Model Insights) |
 
 All errors return `{"error": "...", "detail": ...}` and are logged to `logs/app.log`.
 
