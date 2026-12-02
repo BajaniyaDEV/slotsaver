@@ -1,0 +1,180 @@
+"""Agent tools: each one calls the real SlotSaver API (owner: Pratik).
+
+The backend must be running (uvicorn backend.app.main:app). Set API_BASE_URL in .env
+if it is not on http://localhost:8000.
+"""
+
+import os
+
+import requests
+
+TIMEOUT = 15  # seconds
+
+
+def api_base() -> str:
+    return os.getenv("API_BASE_URL", "http://localhost:8000").rstrip("/")
+
+
+def _get(path: str, params: dict | None = None) -> dict:
+    resp = requests.get(f"{api_base()}{path}", params=params, timeout=TIMEOUT)
+    if resp.status_code == 404:
+        return {"error": "not found", "detail": resp.json().get("detail")}
+    resp.raise_for_status()
+    return resp.json()
+
+
+def _post(path: str, body: dict) -> dict:
+    resp = requests.post(f"{api_base()}{path}", json=body, timeout=TIMEOUT)
+    if resp.status_code == 404:
+        return {"error": "not found", "detail": resp.json().get("detail")}
+    resp.raise_for_status()
+    return resp.json()
+
+
+# ---------------------------------------------------------------------------
+# The tools (plain Python functions the LLM may ask for)
+# ---------------------------------------------------------------------------
+
+APPOINTMENT_FIELDS = (
+    "id", "patient_name", "preferred_language", "appointment_at", "visit_type",
+    "provider", "status", "risk_score", "risk_band", "top_reasons",
+)
+
+
+def _short(appt: dict) -> dict:
+    """Keep only the fields the agent needs (less data to the LLM)."""
+    return {k: appt.get(k) for k in APPOINTMENT_FIELDS}
+
+
+def query_schedule(
+    appointment_id: int | None = None, date: str | None = None, min_risk: float | None = None
+) -> dict:
+    """One appointment by ID, or a day's appointments (highest risk first)."""
+    if appointment_id is not None:
+        result = _get(f"/appointments/{appointment_id}")
+        return result if "error" in result else _short(result)
+
+    params = {k: v for k, v in {"date": date, "min_risk": min_risk}.items() if v is not None}
+    result = _get("/appointments", params)
+    return {
+        "date": result["date"],
+        "count": result["count"],
+        "appointments": [_short(a) for a in result["appointments"]],
+    }
+
+
+def search_policy(question: str) -> dict:
+    """RAG search over the clinic policy documents (Jatin's POST /rag/query)."""
+    result = _post("/rag/query", {"question": question})
+    return {
+        "match": result["match"],
+        "answer": result["answer"],
+        "sources": [
+            {"file": s["source_file"], "title": s["title"], "text": s["content"]}
+            for s in result["sources"]
+        ],
+    }
+
+
+def find_waitlist_match(appointment_id: int, limit: int = 3) -> dict:
+    """Waitlist patients who could take this appointment's slot if it is freed."""
+    result = _get("/waitlist/suggestions", {"appointment_id": appointment_id, "limit": limit})
+    if "error" in result:
+        return result
+    return {
+        "appointment_id": result["appointment_id"],
+        "visit_type": result["visit_type"],
+        "appointment_at": result["appointment_at"],
+        "suggestions": [
+            {k: e.get(k) for k in ("id", "patient_name", "preferred_language", "preferred_time", "notes")}
+            for e in result["suggestions"]
+        ],
+    }
+
+
+def save_reminder_draft(appointment_id: int, body: str, language: str = "English") -> dict:
+    """Save a reminder the LLM wrote, as a DRAFT. Staff approve it before it is sent."""
+    result = _post(
+        "/reminders",
+        {"appointment_id": appointment_id, "body": body, "language": language, "status": "draft"},
+    )
+    if "error" in result:
+        return result
+    return {"reminder_id": result["id"], "status": result["status"], "language": result["language"]}
+
+
+TOOLS = {
+    "query_schedule": query_schedule,
+    "search_policy": search_policy,
+    "find_waitlist_match": find_waitlist_match,
+    "save_reminder_draft": save_reminder_draft,
+}
+
+
+# ---------------------------------------------------------------------------
+# Tool descriptions for the LLM (JSON schema)
+# ---------------------------------------------------------------------------
+
+def _spec(name: str, description: str, properties: dict, required: list[str]) -> dict:
+    return {
+        "type": "function",
+        "function": {
+            "name": name,
+            "description": description,
+            "parameters": {"type": "object", "properties": properties, "required": required},
+        },
+    }
+
+
+TOOL_SPECS = [
+    _spec(
+        "query_schedule",
+        "Look up appointments. Give appointment_id for one appointment (time, provider, language, "
+        "risk score and top reasons). Leave it out to list a day's appointments, highest risk first.",
+        {
+            "appointment_id": {"type": "integer", "description": "One appointment's ID"},
+            "date": {"type": "string", "description": "Day as YYYY-MM-DD. Defaults to tomorrow."},
+            "min_risk": {"type": "number", "description": "Only risk scores at or above this (0 to 1)"},
+        },
+        [],
+    ),
+    _spec(
+        "search_policy",
+        "Search the clinic policy documents: cancellations, reminders, SMS consent, interpreters, "
+        "telehealth, waitlist rules, overbooking.",
+        {"question": {"type": "string", "description": "The policy question in plain words"}},
+        ["question"],
+    ),
+    _spec(
+        "find_waitlist_match",
+        "Suggest waitlist patients who could take an appointment's slot if it is cancelled.",
+        {
+            "appointment_id": {"type": "integer", "description": "The freed appointment's ID"},
+            "limit": {"type": "integer", "description": "How many suggestions (default 3)"},
+        },
+        ["appointment_id"],
+    ),
+    _spec(
+        "save_reminder_draft",
+        "Save a reminder message you wrote as a draft for staff to approve. Nothing is sent.",
+        {
+            "appointment_id": {"type": "integer", "description": "The appointment's ID"},
+            "body": {"type": "string", "description": "The reminder text, in the patient's language"},
+            "language": {"type": "string", "description": "Language of the message, e.g. Spanish"},
+        },
+        ["appointment_id", "body"],
+    ),
+]
+
+
+def run_tool(name: str, args: dict) -> dict:
+    """Run one tool. Errors come back as data so the LLM can say 'no match'."""
+    func = TOOLS.get(name)
+    if func is None:
+        return {"error": f"unknown tool: {name}"}
+    try:
+        return func(**args)
+    except TypeError as exc:
+        return {"error": f"bad arguments: {exc}"}
+    except requests.RequestException as exc:
+        return {"error": f"API not reachable: {exc}"}

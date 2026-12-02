@@ -25,5 +25,5 @@ joblib>=1.4
 shap>=0.46
 matplotlib>=3.9
 
-# LLM / agent (Pratik adds as they build)
-# anthropic or openai, langchain or similar
+# LLM agent (Pratik)
+groq>=1.0
