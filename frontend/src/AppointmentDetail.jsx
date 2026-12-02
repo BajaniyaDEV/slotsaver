@@ -1,19 +1,54 @@
 
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { getAppointment } from './api'
 
 export default function AppointmentDetail() {
   const { id } = useParams()
 
-  // Sample data for frontend development
-  const appointment = {
-    patient: 'John Smith',
-    date: 'December 1, 2026',
-    time: '10:30 AM',
-    language: 'English',
-    visitType: 'General Checkup',
-    provider: 'Dr. Wilson',
-    risk: 'Medium',
-    status: 'Pending Approval',
+  const [appointment, setAppointment] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    async function loadAppointment() {
+      try {
+        setLoading(true)
+        setError('')
+
+        const data = await getAppointment(id)
+        setAppointment(data)
+      } catch (err) {
+        setError(err.message || 'Unable to load appointment.')
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    loadAppointment()
+  }, [id])
+
+  function formatDate(value) {
+    if (!value) return 'Not available'
+
+    return new Date(value).toLocaleDateString('en-CA', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    })
+  }
+
+  function formatTime(value) {
+    if (!value) return 'Not available'
+
+    return new Date(value).toLocaleTimeString('en-CA', {
+      hour: 'numeric',
+      minute: '2-digit',
+    })
+  }
+
+  function displayValue(value) {
+    return value ?? 'Not available'
   }
 
   return (
@@ -34,52 +69,91 @@ export default function AppointmentDetail() {
           Appointment ID: {id}
         </p>
 
-        <div className="mt-6 grid gap-4 sm:grid-cols-2">
-          <div className="rounded-lg bg-slate-50 p-4">
-            <p className="text-sm text-slate-500">Patient</p>
-            <p className="mt-1 font-semibold">{appointment.patient}</p>
-          </div>
+        {loading && (
+          <p className="mt-5 text-sm text-slate-500">
+            Loading appointment details...
+          </p>
+        )}
 
-          <div className="rounded-lg bg-slate-50 p-4">
-            <p className="text-sm text-slate-500">Appointment Date</p>
-            <p className="mt-1 font-semibold">{appointment.date}</p>
-          </div>
+        {error && (
+          <p className="mt-5 rounded-md bg-red-50 p-3 text-sm text-red-700">
+            {error}
+          </p>
+        )}
 
-          <div className="rounded-lg bg-slate-50 p-4">
-            <p className="text-sm text-slate-500">Time</p>
-            <p className="mt-1 font-semibold">{appointment.time}</p>
-          </div>
+        {!loading && appointment && (
+          <div className="mt-6 grid gap-4 sm:grid-cols-2">
+            <div className="rounded-lg bg-slate-50 p-4">
+              <p className="text-sm text-slate-500">Patient</p>
+              <p className="mt-1 font-semibold">
+                {displayValue(
+                  appointment.patient_name ??
+                  appointment.patient?.display_name
+                )}
+              </p>
+            </div>
 
-          <div className="rounded-lg bg-slate-50 p-4">
-            <p className="text-sm text-slate-500">Preferred Language</p>
-            <p className="mt-1 font-semibold">{appointment.language}</p>
-          </div>
+            <div className="rounded-lg bg-slate-50 p-4">
+              <p className="text-sm text-slate-500">Appointment Date</p>
+              <p className="mt-1 font-semibold">
+                {formatDate(appointment.appointment_at)}
+              </p>
+            </div>
 
-          <div className="rounded-lg bg-slate-50 p-4">
-            <p className="text-sm text-slate-500">Visit Type</p>
-            <p className="mt-1 font-semibold">{appointment.visitType}</p>
-          </div>
+            <div className="rounded-lg bg-slate-50 p-4">
+              <p className="text-sm text-slate-500">Time</p>
+              <p className="mt-1 font-semibold">
+                {formatTime(appointment.appointment_at)}
+              </p>
+            </div>
 
-          <div className="rounded-lg bg-slate-50 p-4">
-            <p className="text-sm text-slate-500">Provider</p>
-            <p className="mt-1 font-semibold">{appointment.provider}</p>
-          </div>
+            <div className="rounded-lg bg-slate-50 p-4">
+              <p className="text-sm text-slate-500">Preferred Language</p>
+              <p className="mt-1 font-semibold">
+                {displayValue(
+                  appointment.preferred_language ??
+                  appointment.patient?.preferred_language
+                )}
+              </p>
+            </div>
 
-          <div className="rounded-lg bg-slate-50 p-4">
-            <p className="text-sm text-slate-500">No-show Risk</p>
-            <p className="mt-1 font-semibold">{appointment.risk}</p>
-          </div>
+            <div className="rounded-lg bg-slate-50 p-4">
+              <p className="text-sm text-slate-500">Visit Type</p>
+              <p className="mt-1 font-semibold">
+                {displayValue(appointment.visit_type)}
+              </p>
+            </div>
 
-          <div className="rounded-lg bg-slate-50 p-4">
-            <p className="text-sm text-slate-500">Approval Status</p>
-            <p className="mt-1 font-semibold">{appointment.status}</p>
-          </div>
-        </div>
+            <div className="rounded-lg bg-slate-50 p-4">
+              <p className="text-sm text-slate-500">Provider</p>
+              <p className="mt-1 font-semibold">
+                {displayValue(
+                  appointment.provider_name ??
+                  appointment.provider?.name ??
+                  appointment.provider
+                )}
+              </p>
+            </div>
 
-        <p className="mt-5 text-xs text-amber-700">
-          Demo data only. Actual appointment information will be
-          connected when the backend is available.
-        </p>
+            <div className="rounded-lg bg-slate-50 p-4">
+              <p className="text-sm text-slate-500">No-show Risk</p>
+              <p className="mt-1 font-semibold">
+                {displayValue(
+                  appointment.risk_level ??
+                  appointment.risk ??
+                  appointment.risk_score
+                )}
+              </p>
+            </div>
+
+            <div className="rounded-lg bg-slate-50 p-4">
+              <p className="text-sm text-slate-500">Approval Status</p>
+              <p className="mt-1 font-semibold">
+                {displayValue(appointment.status)}
+              </p>
+            </div>
+          </div>
+        )}
       </div>
     </section>
   )

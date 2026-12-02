@@ -1,42 +1,60 @@
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-
-const initialPatients = [
-  {
-    id: 1,
-    name: 'Sarah Johnson',
-    visitType: 'General Checkup',
-    preferredTime: 'Morning',
-    status: 'Waiting',
-  },
-  {
-    id: 2,
-    name: 'Michael Brown',
-    visitType: 'Dental Checkup',
-    preferredTime: 'Afternoon',
-    status: 'Waiting',
-  },
-  {
-    id: 3,
-    name: 'Emily Davis',
-    visitType: 'Follow-up',
-    preferredTime: 'Anytime',
-    status: 'Waiting',
-  },
-]
+import { getWaitlist, createAction } from './api'
 
 export default function Waitlist() {
-  const [patients, setPatients] = useState(initialPatients)
+  const [patients, setPatients] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+  const [processingId, setProcessingId] = useState(null)
 
-  function approvePatient(id) {
-    setPatients((previous) =>
-      previous.map((patient) =>
-        patient.id === id
-          ? { ...patient, status: 'Approved' }
-          : patient
+  async function loadWaitlist() {
+    try {
+      setError('')
+      const data = await getWaitlist()
+      setPatients(data)
+    } catch (err) {
+      setError(err.message || 'Unable to load waitlist.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadWaitlist()
+  }, [])
+
+  async function approvePatient(patient) {
+    try {
+      setProcessingId(patient.id)
+      setError('')
+      setMessage('')
+
+      await createAction({
+        action_type: 'waitlist_approval',
+        target_type: 'waitlist_entry',
+        target_id: patient.id,
+        decision: 'approved',
+        actor: 'front_desk',
+        note: 'Approved by staff',
+      })
+
+      setPatients((previous) =>
+        previous.map((item) =>
+          item.id === patient.id
+            ? { ...item, status: 'approved' }
+            : item
+        )
       )
-    )
+
+      setMessage(`${patient.patient_name} approved successfully.`)
+    } catch (err) {
+      setError(err.message || 'Approval failed. Please try again.')
+    } finally {
+      setProcessingId(null)
+    }
   }
 
   return (
@@ -52,53 +70,88 @@ export default function Waitlist() {
         </p>
       </div>
 
-      <div className="mt-5 overflow-x-auto rounded-lg border border-slate-200 bg-white">
-        <table className="min-w-full text-sm">
-          <thead className="bg-slate-50 text-left text-slate-500">
-            <tr>
-              <th className="px-4 py-3">Patient</th>
-              <th className="px-4 py-3">Visit Type</th>
-              <th className="px-4 py-3">Preferred Time</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3">Action</th>
-            </tr>
-          </thead>
+      {loading && (
+        <p className="mt-5 text-sm text-slate-500">Loading waitlist...</p>
+      )}
 
-          <tbody className="divide-y divide-slate-100">
-            {patients.map((patient) => (
-              <tr key={patient.id} className="hover:bg-slate-50">
-                <td className="px-4 py-3 font-medium">
-                  {patient.name}
-                </td>
-                <td className="px-4 py-3">{patient.visitType}</td>
-                <td className="px-4 py-3">{patient.preferredTime}</td>
-                <td className="px-4 py-3">
-                  <span className={`rounded-full px-3 py-1 text-xs ${
-                    patient.status === 'Approved'
-                      ? 'bg-emerald-100 text-emerald-800'
-                      : 'bg-amber-100 text-amber-800'
-                  }`}>
-                    {patient.status}
-                  </span>
-                </td>
-                <td className="px-4 py-3">
-                  <button
-                    onClick={() => approvePatient(patient.id)}
-                    disabled={patient.status === 'Approved'}
-                    className="rounded-md bg-blue-600 px-3 py-2 text-xs font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300"
-                  >
-                    {patient.status === 'Approved' ? 'Approved' : 'Approve'}
-                  </button>
-                </td>
+      {error && (
+        <p className="mt-4 rounded-md bg-red-50 p-3 text-sm text-red-700">
+          {error}
+        </p>
+      )}
+
+      {message && (
+        <p className="mt-4 rounded-md bg-emerald-50 p-3 text-sm text-emerald-700">
+          {message}
+        </p>
+      )}
+
+      {!loading && !error && patients.length === 0 && (
+        <p className="mt-5 text-sm text-slate-500">
+          No waitlist patients found.
+        </p>
+      )}
+
+      {!loading && patients.length > 0 && (
+        <div className="mt-5 overflow-x-auto rounded-lg border border-slate-200 bg-white">
+          <table className="min-w-full text-sm">
+            <thead className="bg-slate-50 text-left text-slate-500">
+              <tr>
+                <th className="px-4 py-3">Patient</th>
+                <th className="px-4 py-3">Visit Type</th>
+                <th className="px-4 py-3">Preferred Time</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3">Action</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
 
-      <p className="mt-3 text-xs text-amber-700">
-        Demo only: approval changes are stored in the page state, not saved to the backend.
-      </p>
+            <tbody className="divide-y divide-slate-100">
+              {patients.map((patient) => {
+                const approved = patient.status === 'approved'
+                const declined = ['declined', 'rejected'].includes(
+                  patient.status
+                )
+
+                return (
+                  <tr key={patient.id} className="hover:bg-slate-50">
+                    <td className="px-4 py-3 font-medium">
+                      {patient.patient_name}
+                    </td>
+                    <td className="px-4 py-3">{patient.visit_type}</td>
+                    <td className="px-4 py-3">{patient.preferred_time}</td>
+                    <td className="px-4 py-3">
+                      <span className={`rounded-full px-3 py-1 text-xs ${
+                        approved
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : declined
+                            ? 'bg-red-100 text-red-800'
+                            : 'bg-amber-100 text-amber-800'
+                      }`}>
+                        {patient.status}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <button
+                        onClick={() => approvePatient(patient)}
+                        disabled={approved || declined || processingId !== null}
+                        className="rounded-md bg-blue-600 px-3 py-2 text-xs font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+                      >
+                        {processingId === patient.id
+                          ? 'Saving...'
+                          : approved
+                            ? 'Approved'
+                            : declined
+                              ? 'Declined'
+                              : 'Approve'}
+                      </button>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
   )
 }
