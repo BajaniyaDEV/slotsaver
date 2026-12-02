@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getWaitlist, createAction } from './api'
+import { getUser } from './user'
 
 export default function Waitlist() {
   const [patients, setPatients] = useState([])
@@ -37,7 +38,7 @@ export default function Waitlist() {
         target_type: 'waitlist_entry',
         target_id: patient.id,
         decision: 'approved',
-        actor: 'front_desk',
+        actor: getUser()?.name || 'unknown',
         note: 'Approved by staff',
       })
 
