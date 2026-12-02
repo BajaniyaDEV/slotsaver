@@ -90,7 +90,8 @@ def make_placeholder_scores(rng: random.Random, appts: list[Appointment]) -> lis
     preds = []
     for a in appts:
         score = round(rng.betavariate(2, 6), 3)  # mostly low, a few high, like real no-show rates
-        band = "high" if score >= 0.4 else "medium" if score >= 0.2 else "low"
+        # Same bands as the trained model: high >= 0.35, medium >= 0.20
+        band = "high" if score >= 0.35 else "medium" if score >= 0.2 else "low"
         preds.append(
             Prediction(
                 appointment_id=a.id,

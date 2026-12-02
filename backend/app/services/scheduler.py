@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import date, timedelta
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
@@ -16,9 +17,31 @@ logger = logging.getLogger("slotsaver.scheduler")
 _scheduler: BackgroundScheduler | None = None
 
 
+def _score_tomorrow_if_possible(db) -> None:
+    """Refresh tomorrow's scores before the digest when a trained model is on disk."""
+    try:
+        from ml.predict import model_available
+        from ml.score import score_appointments
+    except ImportError:
+        logger.info("Pre-digest scoring skipped (ml package not importable)")
+        return
+
+    if not model_available():
+        logger.info("Pre-digest scoring skipped (model not loaded)")
+        return
+
+    tomorrow = date.today() + timedelta(days=1)
+    try:
+        n = score_appointments(db, tomorrow, tomorrow + timedelta(days=1))
+        logger.info("Pre-digest scored %s appointments for %s", n, tomorrow.isoformat())
+    except Exception:  # noqa: BLE001 - digest should still run if scoring fails
+        logger.exception("Pre-digest scoring failed; continuing with existing predictions")
+
+
 def _run_digest() -> None:
     db = SessionLocal()
     try:
+        _score_tomorrow_if_possible(db)
         result = send_high_risk_digest(db)
         logger.info(
             "Scheduled digest: %s high-risk, slack=%s",
