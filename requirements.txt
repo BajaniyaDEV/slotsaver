@@ -15,4 +15,5 @@ ruff>=0.6
 # pandas, scikit-learn, xgboost, shap, joblib
 
 # LLM, agent and RAG (Pratik and Jatin add as they build)
-# anthropic or openai, sentence-transformers, pgvector, apscheduler, requests
+groq>=1.0
+# sentence-transformers, pgvector, apscheduler, requests
