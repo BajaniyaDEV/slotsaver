@@ -5,7 +5,7 @@ The course allows AI coding tools. Every member records what they used here, and
 | Date | Member | Tool | What we used it for | What we checked or changed |
 | --- | --- | --- | --- | --- |
 | 2026-11-24 | Dev | Claude | Project plan, proposal draft, starter repo (FastAPI slice, React board, tests, CI, README) | Ran the tests and the app locally; reviewed every file before committing |
-
+| 2026-12-02 | Pratik | Claude Code | Agent with 4 real API tools (agent/tools.py, agent/agent.py), prompts v1/v2 with JSON output, agent tests, eval tool names | Ran 4 live questions against the backend and checked tool choice and "no match"; ran pytest and ruff |
 
 ## One case where the AI was wrong and how we caught it
 
