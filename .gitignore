@@ -31,11 +31,11 @@ jatin-notes/
 amal-notes/
 CLAUDE.local.md
 CLAUDE.md
+professor-notes.txt
+teams-group-chat.txt
+workflow.svg
 
 # OS / editors
 .DS_Store
 .vscode/
 .idea/
-
-professor-notes.txt
-teams-group-chat.txt

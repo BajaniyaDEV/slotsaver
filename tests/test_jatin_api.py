@@ -84,6 +84,19 @@ def test_high_risk_digest_dry_run(client):
     assert res.status_code == 200
     body = res.json()
     assert body["high_risk_count"] == 1
+    assert body["threshold"] == 0.35
     assert body["dry_run"] is True
     assert body["slack_status"] == "dry_run_logged"
     assert "SlotSaver high-risk digest" in body["message"]
+
+
+def test_model_card_endpoint(client):
+    res = client.get("/model")
+    # Card ships in the repo after Amal's model PR; 404 only if the file is missing locally.
+    if res.status_code == 404:
+        assert res.json()["error"] == "not_found"
+        return
+    assert res.status_code == 200
+    body = res.json()
+    assert body["threshold"] == 0.35
+    assert "results" in body or "test" in body

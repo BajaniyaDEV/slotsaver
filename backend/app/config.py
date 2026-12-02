@@ -28,7 +28,8 @@ LOG_DIR = os.getenv("LOG_DIR", "logs")
 # Slack: real webhook posts; missing or placeholder URL stays in dry-run (log only).
 SLACK_WEBHOOK_URL = os.getenv("SLACK_WEBHOOK_URL", "").strip()
 SLACK_PLACEHOLDER = "https://hooks.slack.com/services/XXX/YYY/ZZZ"
-HIGH_RISK_THRESHOLD = float(os.getenv("HIGH_RISK_THRESHOLD", "0.4"))
+# Match Amal's model cutoff (high band >= 0.35). Override in .env if needed.
+HIGH_RISK_THRESHOLD = float(os.getenv("HIGH_RISK_THRESHOLD", "0.35"))
 
 # Scheduler: hour (0-23) local time for the daily high-risk digest. 0 disables auto-run.
 ALERT_SCHEDULE_HOUR = int(os.getenv("ALERT_SCHEDULE_HOUR", "7"))

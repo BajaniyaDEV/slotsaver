@@ -12,6 +12,7 @@ os.environ.setdefault("DATABASE_URL", "sqlite://")
 os.environ.setdefault("LOG_DIR", "logs")
 os.environ["ALERT_SCHEDULE_HOUR"] = "-1"  # no background cron in tests
 os.environ["SLACK_WEBHOOK_URL"] = "https://hooks.slack.com/services/XXX/YYY/ZZZ"
+os.environ["HIGH_RISK_THRESHOLD"] = "0.35"  # match model high band; set before app import
 
 _REPO = Path(__file__).resolve().parents[1]
 os.environ["POLICIES_DIR"] = str(_REPO / "data" / "policies")
