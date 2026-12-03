@@ -41,6 +41,9 @@ APPOINTMENT_FIELDS = (
 )
 
 
+LIST_FIELDS = ("id", "patient_name", "appointment_at", "provider", "risk_score", "risk_band")
+
+
 def _short(appt: dict) -> dict:
     """Keep only the fields the agent needs (less data to the LLM)."""
     return {k: appt.get(k) for k in APPOINTMENT_FIELDS}
@@ -56,10 +59,11 @@ def query_schedule(
 
     params = {k: v for k, v in {"date": date, "min_risk": min_risk}.items() if v is not None}
     result = _get("/appointments", params)
+    # A day can have 60+ appointments: send a compact row each (ask by ID for the reasons).
     return {
         "date": result["date"],
         "count": result["count"],
-        "appointments": [_short(a) for a in result["appointments"]],
+        "appointments": [{k: a.get(k) for k in LIST_FIELDS} for a in result["appointments"]],
     }
 
 
@@ -76,19 +80,38 @@ def search_policy(question: str) -> dict:
     }
 
 
-def find_waitlist_match(appointment_id: int, limit: int = 3) -> dict:
-    """Waitlist patients who could take this appointment's slot if it is freed."""
-    result = _get("/waitlist/suggestions", {"appointment_id": appointment_id, "limit": limit})
-    if "error" in result:
-        return result
+WAITLIST_FIELDS = ("id", "patient_name", "preferred_language", "preferred_time", "visit_type", "notes")
+
+
+def find_waitlist_match(
+    appointment_id: int | None = None,
+    language: str | None = None,
+    preferred_time: str | None = None,
+    limit: int = 3,
+) -> dict:
+    """Waitlist patients for a freed appointment slot, or filtered by language / time of day."""
+    if appointment_id is not None:
+        result = _get("/waitlist/suggestions", {"appointment_id": appointment_id, "limit": limit})
+        if "error" in result:
+            return result
+        return {
+            "appointment_id": result["appointment_id"],
+            "visit_type": result["visit_type"],
+            "appointment_at": result["appointment_at"],
+            "suggestions": [{k: e.get(k) for k in WAITLIST_FIELDS} for e in result["suggestions"]],
+        }
+
+    entries = _get("/waitlist", {"status": "waiting"})["entries"]
+    if language:
+        entries = [e for e in entries if e["preferred_language"].lower() == language.lower()]
+    if preferred_time:
+        # "Anytime" patients can take a morning or an afternoon slot too.
+        wanted = {preferred_time.lower(), "anytime"}
+        entries = [e for e in entries if e["preferred_time"].lower() in wanted]
     return {
-        "appointment_id": result["appointment_id"],
-        "visit_type": result["visit_type"],
-        "appointment_at": result["appointment_at"],
-        "suggestions": [
-            {k: e.get(k) for k in ("id", "patient_name", "preferred_language", "preferred_time", "notes")}
-            for e in result["suggestions"]
-        ],
+        "filters": {"language": language, "preferred_time": preferred_time},
+        "count": len(entries),
+        "suggestions": [{k: e.get(k) for k in WAITLIST_FIELDS} for e in entries[:limit]],
     }
 
 
@@ -132,9 +155,9 @@ TOOL_SPECS = [
         "Look up appointments. Give appointment_id for one appointment (time, provider, language, "
         "risk score and top reasons). Leave it out to list a day's appointments, highest risk first.",
         {
-            "appointment_id": {"type": "integer", "description": "One appointment's ID"},
-            "date": {"type": "string", "description": "Day as YYYY-MM-DD. Defaults to tomorrow."},
-            "min_risk": {"type": "number", "description": "Only risk scores at or above this (0 to 1)"},
+            "appointment_id": {"type": ["integer", "null"], "description": "One appointment's ID"},
+            "date": {"type": ["string", "null"], "description": "Day as YYYY-MM-DD. Defaults to tomorrow."},
+            "min_risk": {"type": ["number", "null"], "description": "Only risk at or above this (0-1)"},
         },
         [],
     ),
@@ -147,12 +170,15 @@ TOOL_SPECS = [
     ),
     _spec(
         "find_waitlist_match",
-        "Suggest waitlist patients who could take an appointment's slot if it is cancelled.",
+        "Suggest waitlist patients. Give appointment_id when a slot is cancelled, or filter the "
+        "waitlist by language and/or preferred time of day.",
         {
-            "appointment_id": {"type": "integer", "description": "The freed appointment's ID"},
-            "limit": {"type": "integer", "description": "How many suggestions (default 3)"},
+            "appointment_id": {"type": ["integer", "null"], "description": "The freed appointment's ID"},
+            "language": {"type": ["string", "null"], "description": "Preferred language, e.g. Spanish"},
+            "preferred_time": {"type": ["string", "null"], "description": "Morning or Afternoon"},
+            "limit": {"type": ["integer", "null"], "description": "How many suggestions (default 3)"},
         },
-        ["appointment_id"],
+        [],
     ),
     _spec(
         "save_reminder_draft",
@@ -172,6 +198,8 @@ def run_tool(name: str, args: dict) -> dict:
     func = TOOLS.get(name)
     if func is None:
         return {"error": f"unknown tool: {name}"}
+    # Optional arguments may come back as null: drop them so the function defaults apply.
+    args = {k: v for k, v in args.items() if v is not None}
     try:
         return func(**args)
     except TypeError as exc:
