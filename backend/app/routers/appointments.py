@@ -92,6 +92,8 @@ BOOKABLE_WAITLIST_STATUSES = ("waiting", "approved")
 @router.post("/{appointment_id}/cancel", response_model=AppointmentOut)
 def cancel_appointment(appointment_id: int, body: CancelIn, db: Session = Depends(get_db)):
     appt = _load(db, appointment_id)
+    if body.patient_id is not None and appt.patient_id != body.patient_id:
+        raise HTTPException(status_code=403, detail="You can only cancel your own appointments.")
     if appt.status in CLOSED_STATUSES:
         raise HTTPException(
             status_code=409,

@@ -6,6 +6,15 @@ let memoryUser = null
 export const ROLE_LABELS = {
   front_desk: 'Front desk',
   clinic_lead: 'Clinic lead',
+  patient: 'Patient',
+}
+
+export const STAFF_ROLES = ['front_desk', 'clinic_lead']
+
+function isValidUser(user) {
+  if (!user || !user.name || !ROLE_LABELS[user.role]) return false
+  if (user.role === 'patient') return Number.isInteger(user.patientId) && user.patientId > 0
+  return true
 }
 
 export function getUser() {
@@ -13,7 +22,7 @@ export function getUser() {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) {
       const parsed = JSON.parse(raw)
-      if (parsed && parsed.name && ROLE_LABELS[parsed.role]) {
+      if (isValidUser(parsed)) {
         return parsed
       }
     }
@@ -23,8 +32,8 @@ export function getUser() {
   }
 }
 
-export function setUser({ name, role }) {
-  const user = { name, role }
+export function setUser({ name, role, patientId }) {
+  const user = role === 'patient' ? { name, role, patientId } : { name, role }
   memoryUser = user
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(user))

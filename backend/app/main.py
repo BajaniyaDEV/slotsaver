@@ -16,7 +16,17 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .config import CORS_ORIGINS, LOG_DIR
 from .database import Base, SessionLocal, engine
-from .routers import actions, alerts, appointments, health, model_card, rag, reminders, waitlist
+from .routers import (
+    actions,
+    alerts,
+    appointments,
+    health,
+    model_card,
+    patients,
+    rag,
+    reminders,
+    waitlist,
+)
 from .services import rag as rag_service
 from .services.scheduler import start_scheduler, stop_scheduler
 
@@ -94,6 +104,7 @@ async def unexpected_error(request: Request, exc: Exception):
 app.include_router(health.router)
 app.include_router(appointments.router)
 app.include_router(waitlist.router)
+app.include_router(patients.router)
 app.include_router(actions.router)
 app.include_router(reminders.router)
 app.include_router(rag.router)

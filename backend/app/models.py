@@ -5,9 +5,9 @@ Jatin's slice: waitlist, reminders, action_log, policy_chunks.
 agent_runs stays for Pratik when the agent lands.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
@@ -19,12 +19,19 @@ class Patient(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     display_name: Mapped[str] = mapped_column(String(100))  # synthetic, never a real person
     age: Mapped[int] = mapped_column(Integer)
-    gender: Mapped[str] = mapped_column(String(1))  # "F" or "M" (as in the Kaggle data)
+    # "F" or "M" (as in the Kaggle data); "U" when a patient registers online without saying
+    gender: Mapped[str] = mapped_column(String(1))
     preferred_language: Mapped[str] = mapped_column(String(30), default="English")
     sms_consent: Mapped[bool] = mapped_column(Boolean, default=True)
     scholarship: Mapped[bool] = mapped_column(Boolean, default=False)  # welfare enrolment
     hypertension: Mapped[bool] = mapped_column(Boolean, default=False)
     diabetes: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Contact and access details (patient self-registration). All synthetic in the demo.
+    date_of_birth: Mapped[date | None] = mapped_column(Date, nullable=True)
+    phone: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    email: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    needs_interpreter: Mapped[bool] = mapped_column(Boolean, default=False)
+    accessibility_needs: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     appointments: Mapped[list["Appointment"]] = relationship(back_populates="patient")
     waitlist_entries: Mapped[list["WaitlistEntry"]] = relationship(back_populates="patient")

@@ -12,6 +12,7 @@ import argparse
 import random
 from datetime import date, datetime, time, timedelta
 
+from . import schemas
 from .database import Base, SessionLocal, engine
 from .models import Appointment, Patient, Prediction, Reminder, WaitlistEntry
 from .services import rag as rag_service
@@ -29,7 +30,7 @@ LANGUAGES = (
     ["English"] * 10 + ["French"] * 3 + ["Punjabi"] * 2 + ["Mandarin"] * 2
     + ["Arabic"] * 2 + ["Spanish"] * 2 + ["Tagalog"]
 )
-VISIT_TYPES = ["Follow-up", "New patient", "Chronic care", "Vaccination", "Lab review", "Prenatal"]
+VISIT_TYPES = list(schemas.VISIT_TYPES)  # same list patients pick from when requesting
 PROVIDERS = ["Dr. Rivera", "Dr. Okoye", "Dr. Lam", "NP Morgan"]
 REASONS = [
     "Booked many days ahead",
@@ -39,17 +40,34 @@ REASONS = [
     "Monday appointment",
     "No reminder confirmed yet",
 ]
-PREFERRED_TIMES = ["Morning", "Afternoon", "Anytime"]
+PREFERRED_TIMES = list(schemas.PREFERRED_TIMES)
+
+
+def date_of_birth_for_age(age: int, today: date, spread: int) -> date:
+    """A birthday that makes the patient exactly `age` today.
+
+    `spread` (0-364) picks how many days before their latest birthday they were born.
+    It is not drawn from the seeded rng, so the rest of the demo data stays the same.
+    """
+    try:
+        birthday_today = today.replace(year=today.year - age)
+    except ValueError:  # today is 29 Feb and that year has none
+        birthday_today = date(today.year - age, 2, 28)
+    return birthday_today - timedelta(days=spread % 365)
 
 
 def make_patients(rng: random.Random, n: int) -> list[Patient]:
     patients = []
+    today = date.today()
     for i in range(n):
+        age = rng.randint(1, 90)
         patients.append(
             Patient(
                 id=i + 1,
                 display_name=f"{rng.choice(FIRST_NAMES)} {rng.choice(LAST_NAMES)}",
-                age=rng.randint(1, 90),
+                age=age,
+                date_of_birth=date_of_birth_for_age(age, today, spread=i * 37),
+                phone=f"555-01{i % 100:02d}",  # 555-01xx is reserved for fiction
                 gender=rng.choice(["F", "M"]),
                 preferred_language=rng.choice(LANGUAGES),
                 sms_consent=rng.random() > 0.1,

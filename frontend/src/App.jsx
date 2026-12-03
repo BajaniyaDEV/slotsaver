@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from 'react'
-import { BrowserRouter, Routes, Route, Link } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Link, Navigate } from 'react-router-dom'
 import { getHealth } from './api'
 import Board from './Board'
 import AppointmentDetail from './AppointmentDetail'
@@ -8,11 +8,24 @@ import AskSlotSaver from './AskSlotSaver'
 import Waitlist from './Waitlist'
 import ModelInsights from './ModelInsights'
 import SignIn from './SignIn'
+import MyAppointments from './MyAppointments'
+import RequestAppointment from './RequestAppointment'
 import { getUser, signOut, ROLE_LABELS } from './user'
+
+function Notice({ children }) {
+  return <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-800">{children}</p>
+}
 
 function AppContent({ user, onSignOut }) {
   const [health, setHealth] = useState(null)
+  const isPatient = user.role === 'patient'
   const isClinicLead = user.role === 'clinic_lead'
+
+  // Patients get a notice instead of any staff page; staff get one on patient pages.
+  const staffOnly = (element) =>
+    isPatient ? <Notice>This page is for clinic staff.</Notice> : element
+  const patientOnly = (element) =>
+    isPatient ? element : <Notice>This page is for patients.</Notice>
 
   useEffect(() => {
     getHealth()
@@ -35,30 +48,43 @@ function AppContent({ user, onSignOut }) {
           <div className="flex items-center gap-6">
             <div>
               <h1 className="text-xl font-semibold">SlotSaver</h1>
+              <p className="text-sm font-medium text-slate-700">LazLearner Community Clinic</p>
               <p className="text-sm text-slate-500">
                 No-show prediction and waitlist filling
               </p>
             </div>
 
-            <nav className="flex flex-wrap gap-4 text-sm">
-              <Link to="/" className="text-blue-600 hover:underline">
-                Dashboard
-              </Link>
-
-              <Link to="/waitlist" className="text-blue-600 hover:underline">
-                Waitlist
-              </Link>
-
-              <Link to="/ask-slotsaver" className="text-blue-600 hover:underline">
-                Ask SlotSaver
-              </Link>
-
-              {isClinicLead && (
-                <Link to="/model-insights" className="text-blue-600 hover:underline">
-                  Model Insights
+            {isPatient ? (
+              <nav className="flex flex-wrap gap-4 text-sm">
+                <Link to="/my-appointments" className="text-blue-600 hover:underline">
+                  My appointments
                 </Link>
-              )}
-            </nav>
+
+                <Link to="/request-appointment" className="text-blue-600 hover:underline">
+                  Request an appointment
+                </Link>
+              </nav>
+            ) : (
+              <nav className="flex flex-wrap gap-4 text-sm">
+                <Link to="/" className="text-blue-600 hover:underline">
+                  Dashboard
+                </Link>
+
+                <Link to="/waitlist" className="text-blue-600 hover:underline">
+                  Waitlist
+                </Link>
+
+                <Link to="/ask-slotsaver" className="text-blue-600 hover:underline">
+                  Ask SlotSaver
+                </Link>
+
+                {isClinicLead && (
+                  <Link to="/model-insights" className="text-blue-600 hover:underline">
+                    Model Insights
+                  </Link>
+                )}
+              </nav>
+            )}
           </div>
 
           <div className="flex items-center gap-4 text-sm text-slate-500">
@@ -85,34 +111,45 @@ function AppContent({ user, onSignOut }) {
 
       <main className="mx-auto max-w-6xl px-6 py-6">
         <Routes>
-          <Route path="/" element={<Board />} />
+          <Route
+            path="/"
+            element={isPatient ? <Navigate to="/my-appointments" replace /> : <Board />}
+          />
 
           <Route
             path="/appointments/:id"
-            element={<AppointmentDetail />}
+            element={staffOnly(<AppointmentDetail />)}
           />
 
           <Route
             path="/ask-slotsaver"
-            element={<AskSlotSaver />}
+            element={staffOnly(<AskSlotSaver />)}
           />
 
           <Route
             path="/waitlist"
-            element={<Waitlist />}
+            element={staffOnly(<Waitlist />)}
           />
 
           <Route
             path="/model-insights"
-            element={
+            element={staffOnly(
               isClinicLead ? (
                 <ModelInsights />
               ) : (
-                <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-800">
-                  This page is for the clinic lead.
-                </p>
+                <Notice>This page is for the clinic lead.</Notice>
               )
-            }
+            )}
+          />
+
+          <Route
+            path="/my-appointments"
+            element={patientOnly(<MyAppointments user={user} />)}
+          />
+
+          <Route
+            path="/request-appointment"
+            element={patientOnly(<RequestAppointment user={user} />)}
           />
         </Routes>
       </main>

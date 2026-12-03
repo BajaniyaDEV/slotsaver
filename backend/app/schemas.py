@@ -1,8 +1,9 @@
 """Request and response shapes (Pydantic)."""
 
+import re
 from datetime import date, datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class HealthOut(BaseModel):
@@ -30,6 +31,8 @@ class AppointmentOut(BaseModel):
 class CancelIn(BaseModel):
     actor: str = Field(default="front_desk", min_length=1, max_length=80)
     reason: str | None = Field(default=None, max_length=255)
+    # Set when a patient cancels: the appointment must belong to this patient.
+    patient_id: int | None = Field(default=None, ge=1)
 
 
 class BookFromWaitlistIn(BaseModel):
@@ -140,3 +143,149 @@ class AlertDigestOut(BaseModel):
 class ErrorOut(BaseModel):
     error: str
     detail: str | list | None = None
+
+
+# ---- Patient self-service -------------------------------------------------
+
+# Options patients can pick. Visit types and times match seed.py.
+PATIENT_LANGUAGES = ("English", "French", "Punjabi", "Mandarin", "Arabic", "Spanish", "Tagalog")
+VISIT_TYPES = ("Follow-up", "New patient", "Chronic care", "Vaccination", "Lab review", "Prenatal")
+PREFERRED_TIMES = ("Morning", "Afternoon", "Anytime")
+SEX_ON_HEALTH_CARD = ("F", "M", "X")  # stored in Patient.gender
+
+_PHONE_RE = re.compile(r"^[0-9 +\-()]{7,20}$")
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def age_on(born: date, today: date) -> int:
+    return today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+
+
+def _one_of(value: str, options: tuple[str, ...]) -> str:
+    if value not in options:
+        raise ValueError(f"must be one of: {', '.join(options)}")
+    return value
+
+
+class _VisitChoice(BaseModel):
+    visit_type: str
+    preferred_time: str
+
+    @field_validator("visit_type")
+    @classmethod
+    def _visit_type(cls, v: str) -> str:
+        return _one_of(v, VISIT_TYPES)
+
+    @field_validator("preferred_time")
+    @classmethod
+    def _preferred_time(cls, v: str) -> str:
+        return _one_of(v, PREFERRED_TIMES)
+
+
+class PatientRegisterIn(_VisitChoice):
+    full_name: str = Field(..., min_length=2, max_length=80)
+    date_of_birth: date
+    sex: str  # as on the health card: F, M or X
+    phone: str
+    email: str | None = Field(default=None, max_length=120)
+    preferred_language: str = "English"
+    needs_interpreter: bool = False
+    sms_consent: bool = False
+    accessibility_needs: str | None = Field(default=None, max_length=255)
+
+    @field_validator("full_name")
+    @classmethod
+    def _full_name(cls, v: str) -> str:
+        v = " ".join(v.split())
+        if not 2 <= len(v) <= 80:
+            raise ValueError("must be 2 to 80 characters")
+        return v
+
+    @field_validator("date_of_birth")
+    @classmethod
+    def _dob(cls, v: date) -> date:
+        today = date.today()
+        if v >= today:
+            raise ValueError("must be in the past")
+        if age_on(v, today) > 120:
+            raise ValueError("age must be between 0 and 120")
+        return v
+
+    @field_validator("sex")
+    @classmethod
+    def _sex(cls, v: str) -> str:
+        return _one_of(v, SEX_ON_HEALTH_CARD)
+
+    @field_validator("phone")
+    @classmethod
+    def _phone(cls, v: str) -> str:
+        v = v.strip()
+        if not _PHONE_RE.match(v):
+            raise ValueError("must be 7 to 20 characters: digits, spaces, +, -, ( or )")
+        return v
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, v: str | None) -> str | None:
+        if v is None or not v.strip():
+            return None
+        v = v.strip()
+        if not _EMAIL_RE.match(v):
+            raise ValueError("is not a valid email address")
+        return v
+
+    @field_validator("preferred_language")
+    @classmethod
+    def _language(cls, v: str) -> str:
+        return _one_of(v, PATIENT_LANGUAGES)
+
+    @field_validator("accessibility_needs")
+    @classmethod
+    def _accessibility(cls, v: str | None) -> str | None:
+        return v.strip() or None if v is not None else None
+
+
+class PatientRegisterOut(BaseModel):
+    patient_id: int
+    full_name: str
+    waitlist_entry_id: int
+
+
+class PatientSignInIn(BaseModel):
+    patient_id: int = Field(..., ge=1)
+    date_of_birth: date
+
+
+class PatientOut(BaseModel):
+    """Profile a patient can see about themselves. No health flags or risk."""
+
+    id: int
+    full_name: str
+    date_of_birth: date | None = None
+    age: int
+    phone: str | None = None
+    email: str | None = None
+    preferred_language: str
+    needs_interpreter: bool
+    sms_consent: bool
+    accessibility_needs: str | None = None
+
+
+class PatientAppointmentOut(BaseModel):
+    """An appointment as the patient sees it. Deliberately no risk score, band or reasons."""
+
+    id: int
+    appointment_at: datetime
+    visit_type: str
+    provider: str
+    status: str
+
+
+class PatientAppointmentList(BaseModel):
+    patient_id: int
+    count: int
+    appointments: list[PatientAppointmentOut]
+
+
+class AppointmentRequestIn(_VisitChoice):
+    note: str | None = Field(default=None, max_length=255)
