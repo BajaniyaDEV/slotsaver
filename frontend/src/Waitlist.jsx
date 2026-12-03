@@ -2,6 +2,8 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getWaitlist, createAction } from './api'
+import { getUser } from './user'
+import { concernDurationLabel, providerPreferenceLabel } from './patientOptions'
 
 export default function Waitlist() {
   const [patients, setPatients] = useState([])
@@ -37,7 +39,7 @@ export default function Waitlist() {
         target_type: 'waitlist_entry',
         target_id: patient.id,
         decision: 'approved',
-        actor: 'front_desk',
+        actor: getUser()?.name || 'unknown',
         note: 'Approved by staff',
       })
 
@@ -100,6 +102,8 @@ export default function Waitlist() {
                 <th className="px-4 py-3">Patient</th>
                 <th className="px-4 py-3">Visit Type</th>
                 <th className="px-4 py-3">Preferred Time</th>
+                <th className="px-4 py-3">Doctor</th>
+                <th className="px-4 py-3">Concern</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Action</th>
               </tr>
@@ -119,6 +123,17 @@ export default function Waitlist() {
                     </td>
                     <td className="px-4 py-3">{patient.visit_type}</td>
                     <td className="px-4 py-3">{patient.preferred_time}</td>
+                    <td className="whitespace-nowrap px-4 py-3">
+                      {providerPreferenceLabel(patient)}
+                    </td>
+                    <td className="max-w-xs px-4 py-3 text-slate-600">
+                      {patient.concern || <span className="text-slate-400">None given</span>}
+                      {patient.concern_duration && (
+                        <span className="block text-xs text-slate-400">
+                          {concernDurationLabel(patient.concern_duration)}
+                        </span>
+                      )}
+                    </td>
                     <td className="px-4 py-3">
                       <span className={`rounded-full px-3 py-1 text-xs ${
                         approved

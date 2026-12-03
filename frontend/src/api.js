@@ -24,7 +24,9 @@ async function request(path, options = {}) {
       ? body.detail.map((item) => item.msg || item).join('; ')
       : body.detail
 
-    throw new Error(detail || `Request failed (${res.status})`)
+    const error = new Error(detail || `Request failed (${res.status})`)
+    error.status = res.status
+    throw error
   }
 
   return body
@@ -55,6 +57,30 @@ export async function getWaitlist() {
   return data.entries
 }
 
+export function getWaitlistSuggestions(appointmentId) {
+  const params = new URLSearchParams({ appointment_id: appointmentId })
+  return request(`/waitlist/suggestions?${params}`)
+}
+
+// patient_id is only sent when a patient cancels their own appointment.
+export function cancelAppointment(id, { actor, reason, patient_id } = {}) {
+  return request(`/appointments/${id}/cancel`, {
+    method: 'POST',
+    body: JSON.stringify({
+      actor,
+      reason: reason || null,
+      ...(patient_id ? { patient_id } : {}),
+    }),
+  })
+}
+
+export function bookFromWaitlist({ waitlist_entry_id, appointment_at, provider, actor }) {
+  return request('/appointments', {
+    method: 'POST',
+    body: JSON.stringify({ waitlist_entry_id, appointment_at, provider, actor }),
+  })
+}
+
 export function createAction(payload) {
   return request('/actions', {
     method: 'POST',
@@ -70,5 +96,34 @@ export function askSlotSaver(question) {
       question,
       top_k: 5,
     }),
+  })
+}
+
+// ---- Patient self-service ----
+
+export function registerPatient(payload) {
+  return request('/patients', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+// Returns the profile only when both the ID and date of birth match.
+export function patientSignIn({ patient_id, date_of_birth }) {
+  return request('/patients/sign-in', {
+    method: 'POST',
+    body: JSON.stringify({ patient_id, date_of_birth }),
+  })
+}
+
+export async function getPatientAppointments(patientId) {
+  const data = await request(`/patients/${patientId}/appointments`)
+  return data.appointments
+}
+
+export function requestAppointment(patientId, { visit_type, preferred_time, note }) {
+  return request(`/patients/${patientId}/appointment-requests`, {
+    method: 'POST',
+    body: JSON.stringify({ visit_type, preferred_time, note: note || null }),
   })
 }

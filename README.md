@@ -194,6 +194,8 @@ _To be completed by Pratik and Jatin:_ LLM and provider, list of prompt files, t
 
 ## Known limits and next steps
 
+- Risk scores in the current build are placeholders until the trained model is served.
+- Patient sign-in is a demo (patient ID + date of birth, no password). Before real patient data, it would need a proper login; IDs are sequential.
 - The trained model file is not stored in Git; run `python -m ml.train` after downloading the dataset.
 - **Risk:** the model may flag disadvantaged patients more often. **Mitigation:** the score only triggers extra support, there is no overbooking feature, staff approve every action, and we report results by patient group.
 
