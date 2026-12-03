@@ -1,31 +1,55 @@
 import { useState } from 'react'
 import { requestAppointment } from './api'
-import { PREFERRED_TIMES, VISIT_TYPES } from './patientOptions'
+import { VISIT_TYPES, inputClass } from './patientOptions'
+import { ConcernFields, Label, WhoToSee } from './formParts'
 
-const inputClass =
-  'mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none disabled:bg-slate-100'
+const EMPTY = {
+  provider_preference: 'any',
+  preferred_provider: '',
+  visit_type: VISIT_TYPES[0],
+  preferred_time: 'Anytime',
+  concern: '',
+  concern_duration: '',
+  note: '',
+}
 
 export default function RequestAppointment({ user }) {
-  const [visitType, setVisitType] = useState(VISIT_TYPES[0])
-  const [preferredTime, setPreferredTime] = useState('Anytime')
-  const [note, setNote] = useState('')
+  const [form, setForm] = useState(EMPTY)
+  const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
+  function update(field, value) {
+    setForm((previous) => ({ ...previous, [field]: value }))
+    if (errors[field]) setErrors((previous) => ({ ...previous, [field]: undefined }))
+  }
+
   async function handleSubmit(event) {
     event.preventDefault()
+    const found = {}
+    if (form.provider_preference === 'only_my_doctor' && !form.preferred_provider) {
+      found.preferred_provider = 'Please choose your family doctor.'
+    }
+    setErrors(found)
+    setError('')
+    setSuccess('')
+    if (Object.keys(found).length > 0) return
+
     try {
       setSubmitting(true)
-      setError('')
-      setSuccess('')
       await requestAppointment(user.patientId, {
-        visit_type: visitType,
-        preferred_time: preferredTime,
-        note: note.trim(),
+        visit_type: form.visit_type,
+        preferred_time: form.preferred_time,
+        provider_preference: form.provider_preference,
+        preferred_provider:
+          form.provider_preference === 'only_my_doctor' ? form.preferred_provider : null,
+        concern: form.concern.trim() || null,
+        concern_duration: form.concern_duration || null,
+        note: form.note.trim(),
       })
       setSuccess('Request sent. The clinic will contact you to confirm a time.')
-      setNote('')
+      setForm(EMPTY)
     } catch (err) {
       // 409 means a matching request is already waiting; the API message says so.
       setError(err.message || 'Sending the request failed. Please try again.')
@@ -35,60 +59,46 @@ export default function RequestAppointment({ user }) {
   }
 
   return (
-    <section className="max-w-lg">
+    <section className="max-w-2xl">
       <h2 className="text-xl font-semibold">Request an appointment</h2>
       <p className="mt-1 text-sm text-slate-500">
         Tell us what you need. Your request goes on the clinic's waitlist and staff will call you with a time.
       </p>
+      <p className="mt-3 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+        Medical emergency? Call 911. For health advice, call Health811 (811).
+      </p>
 
       <form
         onSubmit={handleSubmit}
+        noValidate
         className="mt-5 rounded-lg border border-slate-200 bg-white p-6"
       >
-        <label htmlFor="req-visit" className="block text-sm font-medium">
-          Visit type
-        </label>
-        <select
-          id="req-visit"
-          value={visitType}
+        <h3 className="font-semibold">Who do you want to see?</h3>
+        <WhoToSee
+          idPrefix="req"
+          value={form.provider_preference}
+          provider={form.preferred_provider}
+          onChange={(value) => update('provider_preference', value)}
+          onProviderChange={(value) => update('preferred_provider', value)}
+          errors={errors}
           disabled={submitting}
-          onChange={(event) => setVisitType(event.target.value)}
-          className={inputClass}
-        >
-          {VISIT_TYPES.map((type) => (
-            <option key={type} value={type}>{type}</option>
-          ))}
-        </select>
+        />
 
-        <label htmlFor="req-time" className="mt-4 block text-sm font-medium">
-          Preferred time
-        </label>
-        <select
-          id="req-time"
-          value={preferredTime}
-          disabled={submitting}
-          onChange={(event) => setPreferredTime(event.target.value)}
-          className={inputClass}
-        >
-          {PREFERRED_TIMES.map((time) => (
-            <option key={time} value={time}>{time}</option>
-          ))}
-        </select>
+        <h3 className="mt-6 font-semibold">Your health concern</h3>
+        <ConcernFields idPrefix="req" values={form} onChange={update} errors={errors} disabled={submitting} />
 
-        <label htmlFor="req-note" className="mt-4 block text-sm font-medium">
-          Note (optional)
-        </label>
+        <Label htmlFor="req-note">Anything else for the clinic? (optional)</Label>
         <textarea
           id="req-note"
-          rows={3}
-          value={note}
+          rows={2}
+          value={form.note}
           maxLength={255}
           disabled={submitting}
-          onChange={(event) => setNote(event.target.value)}
+          onChange={(event) => update('note', event.target.value)}
           placeholder="e.g. Tuesdays are best for me"
           className={inputClass}
         />
-        <p className="mt-1 text-right text-xs text-slate-400">{note.length}/255</p>
+        <p className="mt-1 text-right text-xs text-slate-400">{form.note.length}/255</p>
 
         {error && (
           <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">

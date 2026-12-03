@@ -90,3 +90,33 @@ def test_book_in_past_is_400(client, db_session):
     assert r.status_code == 400
     assert r.json() == {"error": "request_error", "detail": "appointment_at is in the past"}
     assert db_session.get(WaitlistEntry, 1).status == "waiting"
+
+
+def test_book_only_my_doctor_patient_with_other_provider_is_409(client, db_session):
+    db_session.add(WaitlistEntry(
+        id=20, patient_id=3, visit_type="Lab review", preferred_time="Anytime", status="waiting",
+        provider_preference="only_my_doctor", preferred_provider="Dr. Lam",
+    ))
+    db_session.commit()
+    client.post("/appointments/1/cancel", json={"actor": "Alex"})  # frees Dr. Test at 9:00
+
+    r = client.post("/appointments", json={
+        "waitlist_entry_id": 20,
+        "appointment_at": AT_9.isoformat(),
+        "provider": "Dr. Test",
+        "actor": "Alex",
+    })
+    assert r.status_code == 409
+    assert r.json() == {"error": "request_error", "detail": "This patient asked to see only Dr. Lam."}
+    assert db_session.get(WaitlistEntry, 20).status == "waiting"
+
+    # Their own doctor's slot is fine.
+    ok = client.post("/appointments", json={
+        "waitlist_entry_id": 20,
+        "appointment_at": AT_9.isoformat(),
+        "provider": "Dr. Lam",
+        "actor": "Alex",
+    })
+    assert ok.status_code == 201, ok.json()
+    assert ok.json()["provider"] == "Dr. Lam"
+    assert db_session.get(WaitlistEntry, 20).status == "booked"

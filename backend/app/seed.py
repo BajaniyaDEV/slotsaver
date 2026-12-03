@@ -31,7 +31,7 @@ LANGUAGES = (
     + ["Arabic"] * 2 + ["Spanish"] * 2 + ["Tagalog"]
 )
 VISIT_TYPES = list(schemas.VISIT_TYPES)  # same list patients pick from when requesting
-PROVIDERS = ["Dr. Rivera", "Dr. Okoye", "Dr. Lam", "NP Morgan"]
+PROVIDERS = list(schemas.PROVIDERS)
 REASONS = [
     "Booked many days ahead",
     "Missed earlier appointments",
@@ -41,6 +41,22 @@ REASONS = [
     "No reminder confirmed yet",
 ]
 PREFERRED_TIMES = list(schemas.PREFERRED_TIMES)
+
+SAMPLE_CONCERNS = [
+    "Follow-up on blood pressure readings",
+    "Persistent cough",
+    "Prescription renewal",
+    "Skin rash on arm",
+    "Lower back pain",
+    "Routine check before travel",
+]
+
+# Made-up Ottawa addresses. Street names are common in Ottawa; numbers and postal codes are invented.
+OTTAWA_STREETS = [
+    "Bank St", "Elgin St", "Somerset St W", "Rideau St", "Carling Ave", "Baseline Rd",
+    "Merivale Rd", "St. Laurent Blvd", "Montreal Rd", "Bronson Ave", "Preston St", "Woodroffe Ave",
+]
+OTTAWA_FSAS = ["K1A", "K1N", "K1P", "K1R", "K1S", "K1Y", "K1Z", "K2A", "K2B", "K2C", "K1G", "K1K"]
 
 
 def date_of_birth_for_age(age: int, today: date, spread: int) -> date:
@@ -56,15 +72,38 @@ def date_of_birth_for_age(age: int, today: date, spread: int) -> date:
     return birthday_today - timedelta(days=spread % 365)
 
 
+def contact_details(i: int, last_name: str) -> dict:
+    """Fake address, emergency contact and family doctor for patient number i.
+
+    Picked by index, not from the seeded rng, so the rest of the demo data stays the same.
+    No health card data is seeded.
+    """
+    fsa = OTTAWA_FSAS[i % len(OTTAWA_FSAS)]
+    ldu = f"{i % 10}{'ABCEGHJKLMNPRSTVWXYZ'[i % 20]}{(i * 7) % 10}"  # letters valid in postal codes
+    return {
+        "street": f"{100 + (i * 37) % 900} {OTTAWA_STREETS[i % len(OTTAWA_STREETS)]}",
+        "city": "Ottawa",
+        "postal_code": f"{fsa} {ldu}",
+        "emergency_contact_name": f"{FIRST_NAMES[(i * 5) % len(FIRST_NAMES)]} {last_name}",
+        "emergency_contact_phone": f"555-01{(i + 50) % 100:02d}",
+        "family_doctor": PROVIDERS[i % len(PROVIDERS)],
+        "consent_privacy": True,
+        "consent_cancellation": i % 3 != 0,
+    }
+
+
 def make_patients(rng: random.Random, n: int) -> list[Patient]:
     patients = []
     today = date.today()
     for i in range(n):
         age = rng.randint(1, 90)
+        first, last = rng.choice(FIRST_NAMES), rng.choice(LAST_NAMES)
         patients.append(
             Patient(
                 id=i + 1,
-                display_name=f"{rng.choice(FIRST_NAMES)} {rng.choice(LAST_NAMES)}",
+                display_name=f"{first} {last}",
+                first_name=first,
+                last_name=last,
                 age=age,
                 date_of_birth=date_of_birth_for_age(age, today, spread=i * 37),
                 phone=f"555-01{i % 100:02d}",  # 555-01xx is reserved for fiction
@@ -74,6 +113,7 @@ def make_patients(rng: random.Random, n: int) -> list[Patient]:
                 scholarship=rng.random() < 0.1,
                 hypertension=rng.random() < 0.2,
                 diabetes=rng.random() < 0.07,
+                **contact_details(i, last),
             )
         )
     return patients
@@ -134,6 +174,11 @@ def make_waitlist(rng: random.Random, patients: list[Patient], n: int = 18) -> l
                 preferred_time=rng.choice(PREFERRED_TIMES),
                 status="waiting",
                 notes=None,
+                # Every third entry only wants their own family doctor (by index, not rng).
+                provider_preference="only_my_doctor" if i % 3 == 0 else "any",
+                preferred_provider=patient.family_doctor if i % 3 == 0 else None,
+                concern=SAMPLE_CONCERNS[i % len(SAMPLE_CONCERNS)],
+                concern_duration=schemas.CONCERN_DURATIONS[i % len(schemas.CONCERN_DURATIONS)],
             )
         )
     return entries

@@ -23,6 +23,10 @@ def to_out(entry: WaitlistEntry) -> WaitlistOut:
         preferred_time=entry.preferred_time,
         status=entry.status,
         notes=entry.notes,
+        provider_preference=entry.provider_preference or "any",
+        preferred_provider=entry.preferred_provider,
+        concern=entry.concern,
+        concern_duration=entry.concern_duration,
         created_at=entry.created_at,
     )
 
@@ -60,7 +64,12 @@ def suggest_for_appointment(
         .where(WaitlistEntry.status == "waiting", WaitlistEntry.visit_type == appt.visit_type)
         .order_by(WaitlistEntry.created_at)
     )
-    candidates = list(db.scalars(stmt).unique())
+    # Patients who only want their own family doctor are not offered another provider's slot.
+    candidates = [
+        e
+        for e in db.scalars(stmt).unique()
+        if e.provider_preference != "only_my_doctor" or e.preferred_provider == appt.provider
+    ]
 
     def rank(entry: WaitlistEntry) -> tuple[int, int]:
         # Prefer matching time preference, then earlier signup.

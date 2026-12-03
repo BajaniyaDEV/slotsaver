@@ -26,6 +26,7 @@ from ..schemas import (
     PatientSignInIn,
     WaitlistOut,
     age_on,
+    mask_health_card,
 )
 from .waitlist import to_out as waitlist_to_out
 
@@ -43,31 +44,57 @@ def _get_patient(db: Session, patient_id: int) -> Patient:
 
 @router.post("", response_model=PatientRegisterOut, status_code=201)
 def register_patient(body: PatientRegisterIn, db: Session = Depends(get_db)):
+    # The full health card number is only in `body`; we keep the last 3 digits and drop the rest.
     patient = Patient(
-        display_name=body.full_name,
+        display_name=f"{body.first_name} {body.last_name}",
+        first_name=body.first_name,
+        last_name=body.last_name,
         date_of_birth=body.date_of_birth,
         age=age_on(body.date_of_birth, date.today()),
         gender=body.sex,
         phone=body.phone,
         email=body.email,
+        street=body.street,
+        city=body.city,
+        postal_code=body.postal_code,
         preferred_language=body.preferred_language,
         needs_interpreter=body.needs_interpreter,
-        sms_consent=body.sms_consent,
+        emergency_contact_name=body.emergency_contact_name,
+        emergency_contact_phone=body.emergency_contact_phone,
         accessibility_needs=body.accessibility_needs,
+        has_ontario_health_card=body.has_ontario_health_card,
+        health_card_last3=body.health_card_last3(),
+        health_card_version=body.health_card_version,
+        health_card_expiry=body.health_card_expiry,
+        family_doctor=body.preferred_provider,  # set only for "only my family doctor"
+        sms_consent=body.sms_consent,
+        consent_cancellation=body.consent_cancellation,
+        consent_privacy=body.consent_privacy,
     )
     db.add(patient)
     db.flush()
-    entry = WaitlistEntry(
-        patient_id=patient.id,
-        visit_type=body.visit_type,
-        preferred_time=body.preferred_time,
-        status="waiting",
-        notes=ONLINE_NOTE,
-    )
+    entry = _new_request(patient, body, ONLINE_NOTE)
     db.add(entry)
     db.commit()
     return PatientRegisterOut(
-        patient_id=patient.id, full_name=patient.display_name, waitlist_entry_id=entry.id
+        patient_id=patient.id,
+        full_name=patient.display_name,
+        waitlist_entry_id=entry.id,
+        health_card_masked=mask_health_card(patient.health_card_last3, patient.health_card_version),
+    )
+
+
+def _new_request(patient: Patient, body, notes: str) -> WaitlistEntry:
+    return WaitlistEntry(
+        patient_id=patient.id,
+        visit_type=body.visit_type,
+        preferred_time=body.preferred_time,
+        provider_preference=body.provider_preference,
+        preferred_provider=body.preferred_provider,
+        concern=body.concern,
+        concern_duration=body.concern_duration,
+        status="waiting",
+        notes=notes,
     )
 
 
@@ -75,14 +102,21 @@ def _profile(p: Patient) -> PatientOut:
     return PatientOut(
         id=p.id,
         full_name=p.display_name,
+        first_name=p.first_name,
+        last_name=p.last_name,
         date_of_birth=p.date_of_birth,
         age=p.age,
         phone=p.phone,
         email=p.email,
+        street=p.street,
+        city=p.city,
+        postal_code=p.postal_code,
         preferred_language=p.preferred_language,
         needs_interpreter=bool(p.needs_interpreter),
         sms_consent=bool(p.sms_consent),
         accessibility_needs=p.accessibility_needs,
+        family_doctor=p.family_doctor,
+        health_card_masked=mask_health_card(p.health_card_last3, p.health_card_version),
     )
 
 
@@ -141,13 +175,7 @@ def request_appointment(patient_id: int, body: AppointmentRequestIn, db: Session
         )
 
     note = body.note.strip() if body.note else ""
-    entry = WaitlistEntry(
-        patient_id=patient.id,
-        visit_type=body.visit_type,
-        preferred_time=body.preferred_time,
-        status="waiting",
-        notes=f"{ONLINE_NOTE}: {note}"[:255] if note else ONLINE_NOTE,
-    )
+    entry = _new_request(patient, body, f"{ONLINE_NOTE}: {note}"[:255] if note else ONLINE_NOTE)
     db.add(entry)
     db.commit()
     db.refresh(entry)

@@ -127,6 +127,11 @@ def book_from_waitlist(body: BookFromWaitlistIn, db: Session = Depends(get_db)):
                 "only waiting or approved entries can be booked"
             ),
         )
+    if entry.provider_preference == "only_my_doctor" and body.provider != entry.preferred_provider:
+        raise HTTPException(
+            status_code=409,
+            detail=f"This patient asked to see only {entry.preferred_provider}.",
+        )
 
     now = datetime.now()
     appointment_at = _local_naive(body.appointment_at)

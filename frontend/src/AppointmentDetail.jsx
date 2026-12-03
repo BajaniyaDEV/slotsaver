@@ -8,6 +8,7 @@ import {
   bookFromWaitlist,
 } from './api'
 import { getUser } from './user'
+import { concernDurationLabel, providerPreferenceLabel } from './patientOptions'
 
 const CANCELLABLE = ['booked', 'confirmed']
 
@@ -356,8 +357,19 @@ export default function AppointmentDetail() {
                     <div className="text-sm">
                       <p className="font-medium">{entry.patient_name}</p>
                       <p className="text-slate-500">
-                        {entry.visit_type} · Prefers {entry.preferred_time}
+                        {entry.visit_type} · Prefers {entry.preferred_time} ·{' '}
+                        {providerPreferenceLabel(entry)}
                       </p>
+                      {entry.concern && (
+                        <p className="mt-1 text-slate-600">
+                          {entry.concern}
+                          {entry.concern_duration && (
+                            <span className="text-slate-400">
+                              {' '}({concernDurationLabel(entry.concern_duration)})
+                            </span>
+                          )}
+                        </p>
+                      )}
                     </div>
                     <button
                       type="button"
