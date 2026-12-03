@@ -27,3 +27,4 @@ matplotlib>=3.9
 
 # LLM agent (Pratik)
 groq>=1.0
+pyyaml>=6.0  # reads eval/agent_questions.yaml

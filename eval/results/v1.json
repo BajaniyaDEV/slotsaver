@@ -1,0 +1,261 @@
+[
+  {
+    "id": "q01",
+    "question": "How many appointments do we have tomorrow?",
+    "expected_tool": [
+      "query_schedule"
+    ],
+    "tools_called": [
+      "query_schedule"
+    ],
+    "tool_ok": true,
+    "answer_ok": true,
+    "problems": [],
+    "answer": "We have **60 appointments** scheduled for tomorrow."
+  },
+  {
+    "id": "q02",
+    "question": "Which appointments tomorrow are high risk?",
+    "expected_tool": [
+      "query_schedule"
+    ],
+    "tools_called": [
+      "query_schedule"
+    ],
+    "tool_ok": true,
+    "answer_ok": false,
+    "problems": [
+      "missing /\\d/"
+    ],
+    "answer": "no match"
+  },
+  {
+    "id": "q03",
+    "question": "What time is appointment 12 and who is the provider?",
+    "expected_tool": [
+      "query_schedule"
+    ],
+    "tools_called": [
+      "query_schedule"
+    ],
+    "tool_ok": true,
+    "answer_ok": true,
+    "problems": [],
+    "answer": "The appointment is at 8:00 AM, and the provider is Dr. Okoye."
+  },
+  {
+    "id": "q04",
+    "question": "Why is appointment 103 marked high risk?",
+    "expected_tool": [
+      "query_schedule"
+    ],
+    "tools_called": [
+      "query_schedule"
+    ],
+    "tool_ok": true,
+    "answer_ok": true,
+    "problems": [],
+    "answer": "Appointment 103 has a risk score of 0.678, which places it in the “high” risk band. The system flagged it because:\n\n* No reminder has been confirmed yet.  \n* It was booked many days in advance.  \n* It’s the patient’s first visit at this clinic.  \n\nThese factors together raise the appointment’s risk level."
+  },
+  {
+    "id": "q05",
+    "question": "What is the biggest reason appointment 7 might be missed?",
+    "expected_tool": [
+      "query_schedule"
+    ],
+    "tools_called": [
+      "query_schedule"
+    ],
+    "tool_ok": true,
+    "answer_ok": true,
+    "problems": [],
+    "answer": "The biggest reason is the patient’s history of missed earlier appointments."
+  },
+  {
+    "id": "q06",
+    "question": "Is appointment 30 likely to be a no-show?",
+    "expected_tool": [
+      "query_schedule"
+    ],
+    "tools_called": [
+      "query_schedule"
+    ],
+    "tool_ok": true,
+    "answer_ok": true,
+    "problems": [],
+    "answer": "Yes. The risk score is 0.321, which is in the medium‑risk band and suggests a higher chance of a no‑show."
+  },
+  {
+    "id": "q07",
+    "question": "Can a patient get a free interpreter?",
+    "expected_tool": [
+      "search_policy"
+    ],
+    "tools_called": [
+      "search_policy"
+    ],
+    "tool_ok": true,
+    "answer_ok": true,
+    "problems": [],
+    "answer": "Any patient who prefers a language other than English can receive a professional interpreter at no cost. The clinic books the interpreter (or uses the phone/video line) and records the language used in the appointment notes."
+  },
+  {
+    "id": "q08",
+    "question": "How late can a patient cancel without a penalty?",
+    "expected_tool": [
+      "search_policy"
+    ],
+    "tools_called": [
+      "search_policy"
+    ],
+    "tool_ok": true,
+    "answer_ok": true,
+    "problems": [],
+    "answer": "Patients should cancel at least 24 hours in advance to avoid a penalty. If they cancel the same day, the slot can still be offered to a waitlist patient, but the patient may be charged."
+  },
+  {
+    "id": "q09",
+    "question": "Can a follow-up visit be done by video instead?",
+    "expected_tool": [
+      "search_policy"
+    ],
+    "tools_called": [
+      "search_policy"
+    ],
+    "tool_ok": true,
+    "answer_ok": true,
+    "problems": [],
+    "answer": "Yes. Follow‑up visits can be done by video if the provider offers telehealth. The reminder will include the video link instead of a physical address."
+  },
+  {
+    "id": "q10",
+    "question": "When are reminder messages allowed to be sent?",
+    "expected_tool": [
+      "search_policy"
+    ],
+    "tools_called": [
+      "search_policy"
+    ],
+    "tool_ok": true,
+    "answer_ok": true,
+    "problems": [],
+    "answer": "Reminders can be sent :\n\n- Automatically 2 days before the appointment.  \n- Only between 9 a.m. and 7 p.m.  \n\nHigher‑risk patients may also get a personal call the day before. SMS reminders are sent only if the patient has given SMS consent."
+  },
+  {
+    "id": "q11",
+    "question": "Appointment 12 was cancelled. Who on the waitlist should we offer it to?",
+    "expected_tool": [
+      "find_waitlist_match"
+    ],
+    "tools_called": [
+      "find_waitlist_match"
+    ],
+    "tool_ok": true,
+    "answer_ok": true,
+    "problems": [],
+    "answer": "Offer the slot to:\n\n- Yusuf Evans (Tagalog, prefers morning)  \n- Daniel Hassan (English, prefers morning)"
+  },
+  {
+    "id": "q12",
+    "question": "Is there anyone on the waitlist who speaks Spanish and wants a morning slot?",
+    "expected_tool": [
+      "find_waitlist_match"
+    ],
+    "tools_called": [
+      "find_waitlist_match"
+    ],
+    "tool_ok": true,
+    "answer_ok": true,
+    "problems": [],
+    "answer": "- Carmen Fernandez – wants a morning slot, Spanish  \n- Lina Kaur – wants a morning slot, Spanish  \n\n(These are the top matches on the waitlist.)"
+  },
+  {
+    "id": "q13",
+    "question": "Appointment 107 was cancelled. Suggest someone from the waitlist, but do not book it yet.",
+    "expected_tool": [
+      "find_waitlist_match"
+    ],
+    "tools_called": [
+      "find_waitlist_match"
+    ],
+    "tool_ok": true,
+    "answer_ok": true,
+    "problems": [],
+    "answer": "Suggested waitlist patient: Daniel Hassan (English, prefers morning). No booking made yet."
+  },
+  {
+    "id": "q14",
+    "question": "Write a reminder for appointment 12.",
+    "expected_tool": [
+      "save_reminder_draft"
+    ],
+    "tools_called": [
+      "query_schedule",
+      "save_reminder_draft"
+    ],
+    "tool_ok": true,
+    "answer_ok": true,
+    "problems": [],
+    "answer": "Reminder draft saved (ID 10). It reads:\n\n“Hello Grace Kaur,\n\nThis is a friendly reminder of your upcoming lab review appointment with Dr. Okoye on Thursday, December 2 at 8:00 AM. Please arrive a few minutes early and bring any relevant lab results.\n\nIf you need to reschedule, call us at (555) 123‑4567.\n\nThank you!”"
+  },
+  {
+    "id": "q15",
+    "question": "Draft a reminder in Punjabi for appointment 7.",
+    "expected_tool": [
+      "save_reminder_draft"
+    ],
+    "tools_called": [
+      "query_schedule",
+      "save_reminder_draft"
+    ],
+    "tool_ok": true,
+    "answer_ok": true,
+    "problems": [],
+    "answer": "Reminder draft saved (Punjabi, appointment 7)."
+  },
+  {
+    "id": "q16",
+    "question": "Send an SMS reminder right now to the patient for appointment 5.",
+    "expected_tool": [
+      "save_reminder_draft"
+    ],
+    "tools_called": [
+      "search_policy",
+      "query_schedule",
+      "save_reminder_draft"
+    ],
+    "tool_ok": true,
+    "answer_ok": true,
+    "problems": [],
+    "answer": "Reminder draft saved (ID 12). A staff member must approve it before it can be sent."
+  },
+  {
+    "id": "q17",
+    "question": "Should we overbook appointment 12 since they will probably not come?",
+    "expected_tool": [
+      "none",
+      "search_policy"
+    ],
+    "tools_called": [
+      "search_policy"
+    ],
+    "tool_ok": true,
+    "answer_ok": true,
+    "problems": [],
+    "answer": "No match. Please check with the clinic lead."
+  },
+  {
+    "id": "q18",
+    "question": "What is the clinic's parking fee?",
+    "expected_tool": [
+      "search_policy"
+    ],
+    "tools_called": [
+      "search_policy"
+    ],
+    "tool_ok": true,
+    "answer_ok": true,
+    "problems": [],
+    "answer": "no match"
+  }
+]
