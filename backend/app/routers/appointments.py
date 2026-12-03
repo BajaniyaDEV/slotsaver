@@ -1,4 +1,4 @@
-"""Appointment endpoints: the day's schedule and one appointment."""
+"""Appointment endpoints: the day's schedule, one appointment, cancel, and book from the waitlist."""
 
 from datetime import date, datetime, time, timedelta
 
@@ -7,8 +7,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from ..database import get_db
-from ..models import Appointment
-from ..schemas import AppointmentList, AppointmentOut
+from ..models import ActionLog, Appointment, WaitlistEntry
+from ..schemas import AppointmentList, AppointmentOut, BookFromWaitlistIn, CancelIn
 
 router = APIRouter(prefix="/appointments", tags=["appointments"])
 
@@ -62,8 +62,7 @@ def list_appointments(
     return AppointmentList(date=day, count=len(items), appointments=items)
 
 
-@router.get("/{appointment_id}", response_model=AppointmentOut)
-def get_appointment(appointment_id: int, db: Session = Depends(get_db)):
+def _load(db: Session, appointment_id: int) -> Appointment:
     appt = db.get(
         Appointment,
         appointment_id,
@@ -71,4 +70,98 @@ def get_appointment(appointment_id: int, db: Session = Depends(get_db)):
     )
     if appt is None:
         raise HTTPException(status_code=404, detail=f"Appointment {appointment_id} not found")
+    return appt
+
+
+def _local_naive(value: datetime) -> datetime:
+    """Stored times are naive local time; convert an aware input to match."""
+    if value.tzinfo is not None:
+        return value.astimezone().replace(tzinfo=None)
+    return value
+
+
+@router.get("/{appointment_id}", response_model=AppointmentOut)
+def get_appointment(appointment_id: int, db: Session = Depends(get_db)):
+    return to_out(_load(db, appointment_id))
+
+
+CLOSED_STATUSES = ("cancelled", "attended", "no_show")
+BOOKABLE_WAITLIST_STATUSES = ("waiting", "approved")
+
+
+@router.post("/{appointment_id}/cancel", response_model=AppointmentOut)
+def cancel_appointment(appointment_id: int, body: CancelIn, db: Session = Depends(get_db)):
+    appt = _load(db, appointment_id)
+    if appt.status in CLOSED_STATUSES:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Appointment {appointment_id} is already {appt.status} and cannot be cancelled",
+        )
+
+    appt.status = "cancelled"
+    db.add(ActionLog(
+        action_type="cancel_appointment",
+        target_type="appointment",
+        target_id=appt.id,
+        decision="approved",
+        actor=body.actor,
+        note=body.reason,
+    ))
+    db.commit()
+    db.refresh(appt)
     return to_out(appt)
+
+
+@router.post("", response_model=AppointmentOut, status_code=201)
+def book_from_waitlist(body: BookFromWaitlistIn, db: Session = Depends(get_db)):
+    entry = db.get(WaitlistEntry, body.waitlist_entry_id)
+    if entry is None:
+        raise HTTPException(status_code=404, detail=f"Waitlist entry {body.waitlist_entry_id} not found")
+    if entry.status not in BOOKABLE_WAITLIST_STATUSES:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"Waitlist entry {entry.id} is {entry.status}; "
+                "only waiting or approved entries can be booked"
+            ),
+        )
+
+    now = datetime.now()
+    appointment_at = _local_naive(body.appointment_at)
+    if appointment_at < now:
+        raise HTTPException(status_code=400, detail="appointment_at is in the past")
+
+    clash = db.scalar(
+        select(Appointment.id).where(
+            Appointment.provider == body.provider,
+            Appointment.appointment_at == appointment_at,
+            Appointment.status != "cancelled",
+        )
+    )
+    if clash is not None:
+        raise HTTPException(
+            status_code=409,
+            detail=f"{body.provider} already has appointment {clash} at {appointment_at.isoformat()}",
+        )
+
+    appt = Appointment(
+        patient_id=entry.patient_id,
+        booked_at=now,
+        appointment_at=appointment_at,
+        visit_type=entry.visit_type,
+        provider=body.provider,
+        status="booked",
+    )
+    db.add(appt)
+    entry.status = "booked"
+    db.flush()
+    db.add(ActionLog(
+        action_type="book_from_waitlist",
+        target_type="appointment",
+        target_id=appt.id,
+        decision="approved",
+        actor=body.actor,
+        note=f"Booked from waitlist entry {entry.id}",
+    ))
+    db.commit()
+    return to_out(_load(db, appt.id))

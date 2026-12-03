@@ -27,6 +27,18 @@ class AppointmentOut(BaseModel):
     top_reasons: list[str] = []
 
 
+class CancelIn(BaseModel):
+    actor: str = Field(default="front_desk", min_length=1, max_length=80)
+    reason: str | None = Field(default=None, max_length=255)
+
+
+class BookFromWaitlistIn(BaseModel):
+    waitlist_entry_id: int = Field(..., ge=1)
+    appointment_at: datetime
+    provider: str = Field(..., min_length=1, max_length=100)
+    actor: str = Field(..., min_length=1, max_length=80)
+
+
 class AppointmentList(BaseModel):
     date: date
     count: int

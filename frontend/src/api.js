@@ -55,6 +55,25 @@ export async function getWaitlist() {
   return data.entries
 }
 
+export function getWaitlistSuggestions(appointmentId) {
+  const params = new URLSearchParams({ appointment_id: appointmentId })
+  return request(`/waitlist/suggestions?${params}`)
+}
+
+export function cancelAppointment(id, { actor, reason } = {}) {
+  return request(`/appointments/${id}/cancel`, {
+    method: 'POST',
+    body: JSON.stringify({ actor, reason: reason || null }),
+  })
+}
+
+export function bookFromWaitlist({ waitlist_entry_id, appointment_at, provider, actor }) {
+  return request('/appointments', {
+    method: 'POST',
+    body: JSON.stringify({ waitlist_entry_id, appointment_at, provider, actor }),
+  })
+}
+
 export function createAction(payload) {
   return request('/actions', {
     method: 'POST',

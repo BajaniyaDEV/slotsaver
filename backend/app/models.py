@@ -71,7 +71,7 @@ class WaitlistEntry(Base):
     visit_type: Mapped[str] = mapped_column(String(50))
     # Morning / Afternoon / Anytime
     preferred_time: Mapped[str] = mapped_column(String(20), default="Anytime")
-    # waiting, offered, approved, declined, expired
+    # waiting, offered, approved, declined, expired, booked
     status: Mapped[str] = mapped_column(String(20), default="waiting", index=True)
     notes: Mapped[str | None] = mapped_column(String(255), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
