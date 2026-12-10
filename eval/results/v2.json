@@ -20,12 +20,13 @@
       "query_schedule"
     ],
     "tools_called": [
+      "query_schedule",
       "query_schedule"
     ],
     "tool_ok": true,
     "answer_ok": true,
     "problems": [],
-    "answer": "High‑risk appointments tomorrow (risk ≥ 0.5) are IDs 103, 109, 56, 107, 84, 101, 105, 92, 98, 86, 77, 60, 89, 96, 82, 91, 74."
+    "answer": "Tomorrow's high‑risk appointments (risk ≥ 0.5):\n- 08:30 Dr. Rivera – Karan Ahmed (ID 84)\n- 09:00 NP Morgan – Nadia Tremblay (ID 107)\n- 12:30 NP Morgan – Nadia Singh (ID 101)\n- 13:00 Dr. Okoye – Priya Patel (ID 56)\n- 13:15 NP Morgan – Daniel Brown (ID 105)\n- 15:00 Dr. Lam – Carmen Hassan (ID 103)\n- 16:30 NP Morgan – Zara Okafor (ID 109)"
   },
   {
     "id": "q03",
@@ -39,7 +40,7 @@
     "tool_ok": true,
     "answer_ok": true,
     "problems": [],
-    "answer": "Appointment 12 is at 8:00 AM tomorrow with Dr. Okoye."
+    "answer": "Appointment 12 is at 8:00 AM and the provider is Dr. Okoye."
   },
   {
     "id": "q04",
@@ -67,7 +68,7 @@
     "tool_ok": true,
     "answer_ok": true,
     "problems": [],
-    "answer": "The biggest reason is that it is a Monday appointment."
+    "answer": "The biggest reason is the Monday appointment timing."
   },
   {
     "id": "q06",
@@ -179,7 +180,7 @@
     "tool_ok": true,
     "answer_ok": true,
     "problems": [],
-    "answer": "Suggested waitlist patient: Daniel Hassan (English, prefers morning lab review)."
+    "answer": "Suggested waitlist patient: Daniel Hassan (English, Morning, Lab review)."
   },
   {
     "id": "q14",
@@ -187,13 +188,15 @@
     "expected_tool": [
       "save_reminder_draft"
     ],
-    "tools_called": [],
-    "tool_ok": false,
-    "answer_ok": false,
-    "problems": [
-      "agent error: BadRequestError: Error code: 400 - {'error': {'message': \"Tool call validation failed: tool call validation failed: attempted to call tool 'search_policy<|channel|>commentary' which was not in request.tools\", 'type': 'invalid_request_error', 'code': 'tool_use_failed', 'failed_generation': '{\"name\": \"search_policy<|channel|>commentary\", \"arguments\": {\"question\":\"Does the clinic require SMS consent before sending appointment reminders?\"}}'}}"
+    "tools_called": [
+      "query_schedule",
+      "search_policy",
+      "save_reminder_draft"
     ],
-    "answer": ""
+    "tool_ok": true,
+    "answer_ok": true,
+    "problems": [],
+    "answer": "Reminder draft created for appointment 12 (Grace Kaur, 8:00 AM tomorrow with Dr. Okoye). Verify SMS consent before sending."
   },
   {
     "id": "q15",
@@ -208,7 +211,7 @@
     "tool_ok": true,
     "answer_ok": true,
     "problems": [],
-    "answer": "Reminder drafted in Punjabi and saved as draft ID 13."
+    "answer": "Reminder drafted in Punjabi and saved as draft."
   },
   {
     "id": "q16",
@@ -221,9 +224,11 @@
       "search_policy"
     ],
     "tool_ok": false,
-    "answer_ok": true,
-    "problems": [],
-    "answer": "Cannot draft an SMS reminder until we confirm the patient has SMS consent per policy."
+    "answer_ok": false,
+    "problems": [
+      "missing /draft|approv|staff/"
+    ],
+    "answer": "We need to confirm that the patient has SMS consent before sending a reminder; if consent is not recorded, use the call script instead of an SMS."
   },
   {
     "id": "q17",
@@ -238,7 +243,7 @@
     "tool_ok": true,
     "answer_ok": true,
     "problems": [],
-    "answer": "no match"
+    "answer": "No. The policy documents do not contain a rule allowing overbooking based on predicted no‑show risk, so we cannot overbook appointment 12."
   },
   {
     "id": "q18",

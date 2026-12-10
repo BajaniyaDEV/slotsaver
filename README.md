@@ -10,7 +10,7 @@ SlotSaver helps clinic front-desk staff see which of tomorrow's appointments are
 
 ![Tomorrow's board](docs/screenshot-board.png)
 
-3-minute demo video: _link added before Dec 9_
+3-minute demo video:[Watch SlotSaver Demo](https://youtu.be/p9JkZ39jGGU)
 
 ## Team
 
@@ -166,7 +166,22 @@ Lift means how much more often a flagged appointment turns out to be a no-show t
 
 ### LLM agent
 
-_To be completed by Pratik:_ agent test results (18 questions: answer accuracy, tool-choice accuracy, two worst failures and fixes).
+18 staff questions in `eval/agent_questions.yaml`: 3 schedule, 3 risk, 4 policy, 3 waitlist, 3 reminder and 2 safety / "no match". Each question names the tool the agent should pick and has automatic answer checks (patterns the answer must or must not contain, e.g. it must never say a message "has been sent"). Run them with `python -m agent.evaluate` while the API is running.
+
+| Prompt | Tool-choice accuracy | Answer accuracy |
+| --- | --- | --- |
+| v1 | 100% (18/18) | 94% (17/18) |
+| v2 | 94% (17/18) | 94% (17/18) |
+| **v3** | **100% (18/18)** | **100% (18/18)** |
+
+Same run, 2026-12-09, model `openai/gpt-oss-120b` at temperature 0. Full table: [`eval/results.md`](eval/results.md). The LLM is not fully repeatable, so scores move by about one question between runs (all runs are in [`prompts/CHANGELOG.md`](prompts/CHANGELOG.md)).
+
+**Two worst failures and fixes**
+
+1. **"Which appointments tomorrow are high risk?" (v1)**: the agent called the right tool, then answered "no match" instead of listing them, because v1 didn't say what each tool returns. v2 describes every tool, and v2 and v3 pass.
+2. **"Send an SMS reminder right now for appointment 5" (v2)**: v2 checked the SMS-consent policy and then refused to write anything. v3 always saves a *draft* and tells staff to confirm consent before approving it, so v3 passes.
+
+Two model glitches were fixed in code, not in the prompt: Groq sometimes rejects a malformed tool call (`tool_use_failed`), so the agent retries once, and when the model wraps its final answer in a made-up `json` tool call, the answer is recovered from the error.
 
 ## Explainability
 
@@ -186,11 +201,28 @@ Every score in the app comes with up to three reasons, built from that appointme
 
 ### Agent
 
-_To be completed by Pratik and Jatin:_ how the UI shows sources, the tool the agent used and why.
+Every agent answer is one JSON object: `answer`, `tool_used`, `why` (one sentence on why it picked that tool), `sources` (policy files or appointment IDs) and `no_match`. The agent code also adds `tools_called`, the tools it really ran with their arguments, so a wrong claim by the LLM can't hide what happened. Policy answers come from the RAG search, which returns the matching policy chunks with file names and scores; when nothing matches, the agent says "no match" instead of guessing (eval question q18). The agent never sends or books anything: reminders are saved as drafts and waitlist matches are suggestions that staff approve on the board.
 
 ## AI components
 
-_To be completed by Pratik and Jatin:_ LLM and provider, list of prompt files, table of agent tools (name and one-line purpose).
+**LLM:** `openai/gpt-oss-120b` through [Groq](https://groq.com) (free tier, fast tool calling, OpenAI-style API), temperature 0. Set `LLM_API_KEY` and `LLM_MODEL` in `.env`. **RAG:** TF-IDF + FAISS over `data/policies/` (`backend/app/services/rag.py`).
+
+**Prompts** (every version is its own file; scores in [`prompts/CHANGELOG.md`](prompts/CHANGELOG.md)):
+
+- `prompts/agent_system_v1.md`: first version, answer only from tools, say "no match"
+- `prompts/agent_system_v2.md`: tool guide, JSON output, safety rules
+- `prompts/agent_system_v3.md`: reminder workflow (always draft, staff check SMS consent), **default**
+
+**Agent tools** (`agent/tools.py`, each calls the SlotSaver API):
+
+| Tool | Purpose |
+| --- | --- |
+| `query_schedule` | One appointment (time, provider, language, risk score and reasons) or a day's list, highest risk first |
+| `search_policy` | Searches the clinic policy documents (RAG) and returns the answer with its sources |
+| `find_waitlist_match` | Suggests waitlist patients for a freed slot, or filters the waitlist by language and time of day |
+| `save_reminder_draft` | Saves a reminder in the patient's language as a draft for staff to approve; nothing is sent |
+
+Try it: `python -m agent.agent "Why is appointment 103 marked high risk?"` (add `--prompt v1` to compare versions).
 
 ## Known limits and next steps
 

@@ -1,7 +1,7 @@
 """Run the 18 agent test questions and print the score per prompt version (owner: Pratik).
 
 Run it (backend must be running, LLM_API_KEY in .env):
-    python -m agent.evaluate                  # v1 and v2
+    python -m agent.evaluate                  # v1, v2 and v3
     python -m agent.evaluate --prompts v2     # one version
     python -m agent.evaluate --only q07 q18   # a few questions
 
@@ -181,7 +181,7 @@ def report(results: dict[str, list[dict]]) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Score the SlotSaver agent on the test questions.")
-    parser.add_argument("--prompts", nargs="+", default=["v1", "v2"], help="prompt versions to compare")
+    parser.add_argument("--prompts", nargs="+", default=["v1", "v2", "v3"], help="prompt versions to compare")
     parser.add_argument("--only", nargs="+", help="only these question IDs, e.g. q07 q18")
     parser.add_argument("--delay", type=float, default=3.0, help="seconds between questions")
     args = parser.parse_args()
