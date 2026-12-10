@@ -5,8 +5,9 @@ The course allows AI coding tools. Every member records what they used here, and
 | Date | Member | Tool | What we used it for | What we checked or changed |
 | --- | --- | --- | --- | --- |
 | 2026-11-24 | Dev | Claude | Project plan, proposal draft, starter repo (FastAPI slice, React board, tests, CI, README) | Ran the tests and the app locally; reviewed every file before committing |
-| 2026-12-02 | Pratik | Claude Code | Agent with 4 real API tools (agent/tools.py, agent/agent.py), prompts v1/v2 with JSON output, agent tests, eval tool names | Ran 4 live questions against the backend and checked tool choice and "no match"; ran pytest and ruff |
+| 2026-12-02 | Pratik | Claude Code | Agent with 4 real API tools (agent/tools.py, agent/agent.py), prompts v1/v2 with JSON output, agent tests, eval tool names | Ran 4 live questions against the backend and checked tool choice and "no match"; ran pytest and ruff | 
 | 2026-12-03 | Pratik | Claude Code | Eval script (agent/evaluate.py), answer checks for the 18 questions, null-argument tool fix, waitlist filter | Ran v1 vs v2 on all 18 questions twice; read the failures and wrote them up in prompts/CHANGELOG.md; ran pytest and ruff |
+| 2026-12-09 | Pratik | Claude Code | Prompt v3, retry/recovery for Groq tool_use_failed, README agent sections | Ran the v1/v2/v3 eval twice against the live backend; read the q13 and q16 failures myself; ran pytest and ruff |
 
 ## One case where the AI was wrong and how we caught it
 

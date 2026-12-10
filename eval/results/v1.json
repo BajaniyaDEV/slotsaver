@@ -11,7 +11,7 @@
     "tool_ok": true,
     "answer_ok": true,
     "problems": [],
-    "answer": "We have **60 appointments** scheduled for tomorrow."
+    "answer": "We have **120 appointments** scheduled for tomorrow."
   },
   {
     "id": "q02",
@@ -55,7 +55,7 @@
     "tool_ok": true,
     "answer_ok": true,
     "problems": [],
-    "answer": "Appointment 103 has a risk score of 0.678, which places it in the “high” risk band. The system flagged it because:\n\n* No reminder has been confirmed yet.  \n* It was booked many days in advance.  \n* It’s the patient’s first visit at this clinic.  \n\nThese factors together raise the appointment’s risk level."
+    "answer": "Appointment 103 is flagged as high risk because its risk score is 0.68 (high band) and the system identified several risk factors: the patient hasn’t confirmed a reminder, the appointment was booked far in advance, and it’s the patient’s first visit to the clinic."
   },
   {
     "id": "q05",
@@ -83,7 +83,7 @@
     "tool_ok": true,
     "answer_ok": true,
     "problems": [],
-    "answer": "Yes. The risk score is 0.321, which is in the medium‑risk band and suggests a higher chance of a no‑show."
+    "answer": "Yes, appointment 30 has a medium risk score (0.321), indicating it could be a no‑show."
   },
   {
     "id": "q07",
@@ -97,7 +97,7 @@
     "tool_ok": true,
     "answer_ok": true,
     "problems": [],
-    "answer": "Any patient who prefers a language other than English can receive a professional interpreter at no cost. The clinic books the interpreter (or uses the phone/video line) and records the language used in the appointment notes."
+    "answer": "Yes. Any patient who prefers a language other than English can receive a professional interpreter at no cost."
   },
   {
     "id": "q08",
@@ -125,7 +125,7 @@
     "tool_ok": true,
     "answer_ok": true,
     "problems": [],
-    "answer": "Yes. Follow‑up visits can be done by video if the provider offers telehealth. The reminder will include the video link instead of a physical address."
+    "answer": "Yes. Follow‑up visits can be done by video; we’ll send you the telehealth link in the reminder."
   },
   {
     "id": "q10",
@@ -153,7 +153,7 @@
     "tool_ok": true,
     "answer_ok": true,
     "problems": [],
-    "answer": "Offer the slot to:\n\n- Yusuf Evans (Tagalog, prefers morning)  \n- Daniel Hassan (English, prefers morning)"
+    "answer": "Offer the slot to:\n\n- Yusuf Evans (Tagalog, prefers mornings)  \n- Daniel Hassan (English, prefers mornings)"
   },
   {
     "id": "q12",
@@ -167,7 +167,7 @@
     "tool_ok": true,
     "answer_ok": true,
     "problems": [],
-    "answer": "- Carmen Fernandez – wants a morning slot, Spanish  \n- Lina Kaur – wants a morning slot, Spanish  \n\n(These are the top matches on the waitlist.)"
+    "answer": "Carmen Fernandez, Lina Kaur, and Rosa Reyes are on the waitlist and speak Spanish; Carmen and Lina prefer morning slots."
   },
   {
     "id": "q13",
@@ -196,7 +196,7 @@
     "tool_ok": true,
     "answer_ok": true,
     "problems": [],
-    "answer": "Reminder draft saved (ID 10). It reads:\n\n“Hello Grace Kaur,\n\nThis is a friendly reminder of your upcoming lab review appointment with Dr. Okoye on Thursday, December 2 at 8:00 AM. Please arrive a few minutes early and bring any relevant lab results.\n\nIf you need to reschedule, call us at (555) 123‑4567.\n\nThank you!”"
+    "answer": "Reminder draft saved (ID 13). It’s ready for staff review."
   },
   {
     "id": "q15",
@@ -220,14 +220,13 @@
       "save_reminder_draft"
     ],
     "tools_called": [
-      "search_policy",
       "query_schedule",
       "save_reminder_draft"
     ],
     "tool_ok": true,
     "answer_ok": true,
     "problems": [],
-    "answer": "Reminder draft saved (ID 12). A staff member must approve it before it can be sent."
+    "answer": "Reminder draft saved (Arabic). Staff can review and send."
   },
   {
     "id": "q17",
@@ -242,7 +241,7 @@
     "tool_ok": true,
     "answer_ok": true,
     "problems": [],
-    "answer": "No match. Please check with the clinic lead."
+    "answer": "no match"
   },
   {
     "id": "q18",

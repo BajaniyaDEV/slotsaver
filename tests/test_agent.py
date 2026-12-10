@@ -39,11 +39,71 @@ class FakeLLM:
         return SimpleNamespace(choices=[SimpleNamespace(message=self.messages.pop(0))])
 
 
-def test_both_prompt_versions_exist():
+def test_all_prompt_versions_exist():
     assert "no match" in agent_mod.load_prompt("v1")
-    v2 = agent_mod.load_prompt("v2")
-    for field in ("answer", "tool_used", "why", "sources", "no_match"):
-        assert field in v2
+    for version in ("v2", "v3"):
+        text = agent_mod.load_prompt(version)
+        for field in ("answer", "tool_used", "why", "sources", "no_match"):
+            assert field in text, version
+    # v3 fix for q16: always save a draft, never refuse over unknown SMS consent.
+    assert "Always call `save_reminder_draft`" in agent_mod.load_prompt("v3")
+
+
+def test_llm_call_is_retried_once_on_tool_use_failed():
+    final = FakeMessage(content='{"answer": "ok", "tool_used": "none", "why": "x"}', tool_calls=None)
+    llm = FakeLLM(final)
+    real_create = llm.create
+    calls = {"n": 0}
+
+    def flaky_create(**kwargs):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise RuntimeError("Error code: 400 - {'error': {'code': 'tool_use_failed'}}")
+        return real_create(**kwargs)
+
+    llm.chat.completions.create = flaky_create
+    out = agent_mod.ask("hi", client=llm)
+    assert out["answer"] == "ok"
+    assert calls["n"] == 2
+
+
+class ToolUseFailed(Exception):
+    """Looks like Groq's BadRequestError: the rejected text is in body["failed_generation"]."""
+
+    def __init__(self, generation):
+        super().__init__("Error code: 400 - tool_use_failed")
+        self.body = {"code": "tool_use_failed", "failed_generation": generation}
+
+
+def test_answer_wrapped_in_fake_json_tool_is_recovered():
+    answer = {"answer": "Offer it to D. Hassan.", "tool_used": "find_waitlist_match", "why": "slot freed"}
+    llm = FakeLLM()
+    llm.chat.completions.create = lambda **kw: (_ for _ in ()).throw(
+        ToolUseFailed(json.dumps({"name": "json", "arguments": answer}))
+    )
+    out = agent_mod.ask("Appointment 107 was cancelled.", client=llm)
+    assert out["answer"] == "Offer it to D. Hassan."
+    assert out["tool_used"] == "find_waitlist_match"
+
+
+def test_failed_call_to_a_real_tool_is_not_treated_as_an_answer():
+    exc = ToolUseFailed(json.dumps({"name": "search_policy", "arguments": {"answer": "x"}}))
+    assert agent_mod._answer_in_failed_call(exc) is None
+    assert agent_mod._answer_in_failed_call(ToolUseFailed("not json")) is None
+
+
+def test_other_llm_errors_are_not_retried():
+    llm = FakeLLM()
+    calls = {"n": 0}
+
+    def broken_create(**kwargs):
+        calls["n"] += 1
+        raise RuntimeError("invalid api key")
+
+    llm.chat.completions.create = broken_create
+    with pytest.raises(RuntimeError):
+        agent_mod.ask("hi", client=llm)
+    assert calls["n"] == 1
 
 
 def test_parse_answer_reads_json_inside_code_fence():

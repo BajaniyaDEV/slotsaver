@@ -4,7 +4,7 @@ Run it (backend must be running on http://localhost:8000):
     python -m agent.agent "Can a patient get a free interpreter?"
     python -m agent.agent "Why is appointment 12 high risk?" --prompt v1
 
-Output (prompt v2):
+Output (prompt v2 and v3):
     {"answer": ..., "tool_used": ..., "why": ..., "sources": [...], "no_match": false,
      "tools_called": [...], "prompt_version": "v2"}
 """
@@ -23,7 +23,7 @@ from .tools import TOOL_SPECS, run_tool
 load_dotenv()  # reads LLM_API_KEY, LLM_MODEL and API_BASE_URL from .env
 
 PROMPTS_DIR = Path(__file__).resolve().parent.parent / "prompts"
-DEFAULT_PROMPT = "v2"
+DEFAULT_PROMPT = "v3"
 MAX_STEPS = 5  # safety limit so the agent can never loop forever
 
 
@@ -63,6 +63,55 @@ def make_client():
     return Groq(api_key=os.getenv("LLM_API_KEY"))
 
 
+def _complete(client, retries: int = 1, **kwargs):
+    """One LLM call. Retry once when Groq rejects a malformed tool call ("tool_use_failed").
+
+    The model sometimes emits a broken tool name (e.g. `search_policy<|channel|>commentary`); the same
+    request usually works on a second try.
+    """
+    for attempt in range(retries + 1):
+        try:
+            return client.chat.completions.create(**kwargs)
+        except Exception as exc:
+            if "tool_use_failed" not in str(exc) or attempt == retries:
+                raise
+
+
+TOOL_NAMES = {spec["function"]["name"] for spec in TOOL_SPECS}
+
+
+def _answer_in_failed_call(exc: Exception) -> str | None:
+    """Recover a final answer that the model wrapped in a made-up tool call.
+
+    Sometimes the model "calls" a tool named e.g. `json` whose arguments are its final JSON answer.
+    Groq rejects that (tool_use_failed) but keeps the text in `failed_generation`.
+    """
+    body = getattr(exc, "body", None)
+    if isinstance(body, dict) and isinstance(body.get("error"), dict):
+        body = body["error"]
+    generation = body.get("failed_generation") if isinstance(body, dict) else None
+    try:
+        call = json.loads(generation or "")
+        args = call.get("arguments")
+        if isinstance(args, str):
+            args = json.loads(args)
+    except (json.JSONDecodeError, AttributeError):
+        return None
+    if isinstance(args, dict) and "answer" in args and call.get("name") not in TOOL_NAMES:
+        return json.dumps(args)
+    return None
+
+
+def _final(text: str | None, tools_called: list, prompt_version: str) -> dict:
+    result = parse_answer(text)
+    # What the agent really called wins over what the LLM says it called.
+    if tools_called and result["tool_used"] in ("none", "", None):
+        result["tool_used"] = tools_called[0]["tool"]
+    result["tools_called"] = tools_called
+    result["prompt_version"] = prompt_version
+    return result
+
+
 def ask(question: str, prompt_version: str = DEFAULT_PROMPT, client=None, verbose: bool = False) -> dict:
     client = client or make_client()
     model = os.getenv("LLM_MODEL", "openai/gpt-oss-120b")
@@ -73,20 +122,21 @@ def ask(question: str, prompt_version: str = DEFAULT_PROMPT, client=None, verbos
     tools_called = []
 
     for _ in range(MAX_STEPS):
-        response = client.chat.completions.create(
-            model=model, messages=messages, tools=TOOL_SPECS, tool_choice="auto", temperature=0
-        )
+        try:
+            response = _complete(
+                client,
+                model=model, messages=messages, tools=TOOL_SPECS, tool_choice="auto", temperature=0
+            )
+        except Exception as exc:
+            recovered = _answer_in_failed_call(exc)
+            if recovered is None:
+                raise
+            return _final(recovered, tools_called, prompt_version)
         msg = response.choices[0].message
 
         # No tool requested -> this is the final answer.
         if not msg.tool_calls:
-            result = parse_answer(msg.content)
-            # What the agent really called wins over what the LLM says it called.
-            if tools_called and result["tool_used"] in ("none", "", None):
-                result["tool_used"] = tools_called[0]["tool"]
-            result["tools_called"] = tools_called
-            result["prompt_version"] = prompt_version
-            return result
+            return _final(msg.content, tools_called, prompt_version)
 
         # The LLM asked for one or more tools: run each and send the result back.
         messages.append(msg.model_dump(exclude_none=True))
@@ -117,7 +167,7 @@ def ask(question: str, prompt_version: str = DEFAULT_PROMPT, client=None, verbos
 def main() -> None:
     parser = argparse.ArgumentParser(description="Ask the SlotSaver agent a question.")
     parser.add_argument("question", nargs="+")
-    parser.add_argument("--prompt", default=DEFAULT_PROMPT, help="prompt version, e.g. v1 or v2")
+    parser.add_argument("--prompt", default=DEFAULT_PROMPT, help="prompt version: v1, v2 or v3")
     args = parser.parse_args()
 
     sys.stdout.reconfigure(encoding="utf-8")  # Windows consoles can't print some LLM characters otherwise
