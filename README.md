@@ -10,7 +10,7 @@ SlotSaver helps clinic front-desk staff see which of tomorrow's appointments are
 
 ![Tomorrow's board](docs/screenshot-board.png)
 
-3-minute demo video: _link added before Dec 9_
+3-minute demo video:[Watch SlotSaver Demo](https://youtu.be/p9JkZ39jGGU)
 
 ## Team
 
